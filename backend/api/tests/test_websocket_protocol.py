@@ -118,6 +118,14 @@ class WebSocketProtocolTest(unittest.TestCase):
                 websocket.receive_json()
             self.assertEqual(disconnect.exception.code, 1008)
 
+    def test_ws_closes_spots_subscription_without_ui_version(self):
+        with self.client.websocket_connect("/ws") as websocket:
+            websocket.send_json({"version": 1, "type": "spots", "action": "initial"})
+
+            with self.assertRaises(WebSocketDisconnect) as disconnect:
+                websocket.receive_json()
+            self.assertEqual(disconnect.exception.code, 1008)
+
     def test_ws_rejects_unsupported_version(self):
         with self.client.websocket_connect("/ws") as websocket:
             websocket.send_json({"version": 2, "type": "spots"})
@@ -177,7 +185,7 @@ class WebSocketProtocolTest(unittest.TestCase):
             patch("api.main.time.time", return_value=10000),
             self.client.websocket_connect("/ws") as websocket,
         ):
-            websocket.send_json({"version": 1, "type": "spots", "action": "initial"})
+            websocket.send_json({"version": 1, "type": "spots", "action": "initial", "ui_version": None})
 
             self.assertEqual(
                 websocket.receive_json(),
@@ -200,7 +208,9 @@ class WebSocketProtocolTest(unittest.TestCase):
             patch("api.main.time.time", return_value=10000),
             self.client.websocket_connect("/ws") as websocket,
         ):
-            websocket.send_json({"version": 1, "type": "spots", "action": "catch_up", "last_time": 123})
+            websocket.send_json(
+                {"version": 1, "type": "spots", "action": "catch_up", "last_time": 123, "ui_version": None}
+            )
 
             self.assertEqual(
                 websocket.receive_json(),
@@ -239,6 +249,7 @@ class WebSocketProtocolTest(unittest.TestCase):
                         "version": 1,
                         "type": "spots",
                         "action": action,
+                        "ui_version": None,
                         "last_time": 123,
                         "subscription_id": "epoch-1",
                     }
@@ -287,6 +298,7 @@ class WebSocketProtocolTest(unittest.TestCase):
                         "version": 1,
                         "type": "spots",
                         "action": "initial",
+                        "ui_version": None,
                         "subscription_id": "epoch-1",
                         "user_id": "123e4567-e89b-42d3-a456-426614174000",
                     }
@@ -301,7 +313,7 @@ class WebSocketProtocolTest(unittest.TestCase):
 
     def test_ws_rejects_spots_catch_up_without_last_time(self):
         with self.client.websocket_connect("/ws") as websocket:
-            websocket.send_json({"version": 1, "type": "spots", "action": "catch_up"})
+            websocket.send_json({"version": 1, "type": "spots", "action": "catch_up", "ui_version": None})
 
             self.assertEqual(
                 websocket.receive_json(),
@@ -500,7 +512,7 @@ class WebSocketProtocolTest(unittest.TestCase):
 
     def test_ws_rejects_unknown_spots_action(self):
         with self.client.websocket_connect("/ws") as websocket:
-            websocket.send_json({"version": 1, "type": "spots", "action": "unknown"})
+            websocket.send_json({"version": 1, "type": "spots", "action": "unknown", "ui_version": None})
 
             self.assertEqual(
                 websocket.receive_json(),

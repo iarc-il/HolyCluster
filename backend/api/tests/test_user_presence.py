@@ -110,6 +110,7 @@ class UserPresenceTest(unittest.TestCase):
                                     "version": 1,
                                     "type": "spots",
                                     "action": "initial",
+                                    "ui_version": None,
                                     "user_id": USER_ID,
                                 }
                             )
@@ -118,7 +119,7 @@ class UserPresenceTest(unittest.TestCase):
                         socket.receive_json()
                         observation = UserPresenceObservation(
                             user_id=UUID(USER_ID),
-                            ui_version="not_reported",
+                            ui_version="development" if endpoint == "/ws" else "not_reported",
                             catserver_version="not_reported",
                             client_type="not_reported",
                             browser_type="not_reported",
@@ -144,6 +145,7 @@ class UserPresenceTest(unittest.TestCase):
                             "version": 1,
                             "type": "spots",
                             "action": "initial",
+                            "ui_version": None,
                             "user_id": USER_ID,
                         }
                     )
@@ -161,6 +163,7 @@ class UserPresenceTest(unittest.TestCase):
                         "version": 1,
                         "type": "spots",
                         "action": "initial",
+                        "ui_version": None,
                         "user_id": "invalid",
                     }
                 )

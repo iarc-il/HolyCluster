@@ -121,7 +121,7 @@ class MetricsTest(unittest.TestCase):
                     if endpoint == "/spots_ws":
                         websocket.send_json({"initial": True})
                     else:
-                        websocket.send_json({"version": 1, "type": "spots", "action": "initial"})
+                        websocket.send_json({"version": 1, "type": "spots", "action": "initial", "ui_version": None})
                     websocket.receive_json()
                     connections = (
                         app.state.active_connections
@@ -159,7 +159,9 @@ class MetricsTest(unittest.TestCase):
         before = value(self.client, "holycluster_api_feature_requests_total", feature="spot_catch_up")
         with patch("api.main.get_spots_after", new=AsyncMock(return_value=[])):
             with self.client.websocket_connect("/ws") as websocket:
-                websocket.send_json({"version": 1, "type": "spots", "action": "catch_up", "last_time": 0})
+                websocket.send_json(
+                    {"version": 1, "type": "spots", "action": "catch_up", "last_time": 0, "ui_version": None}
+                )
                 websocket.receive_json()
         self.assertEqual(
             value(self.client, "holycluster_api_feature_requests_total", feature="spot_catch_up"), before + 1

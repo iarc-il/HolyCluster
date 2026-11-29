@@ -408,6 +408,7 @@ WS_PROTOCOL_VERSION = 1
 class WsErrorType(StrEnum):
     MALFORMED_MESSAGE = "MalformedMessage"
     MISSING_VERSION = "MissingVersion"
+    MISSING_CLIENT_VERSION = "MissingClientVersion"
     MISSING_FIELD = "MissingField"
     UNSUPPORTED_ACTION = "UnsupportedAction"
     UNSUPPORTED_VERSION = "UnsupportedVersion"
@@ -853,6 +854,8 @@ async def dispatch_ws_message(websocket, send_lock, missing_jobs, message):
         return WsErrorType(error["error_type"])
 
     if message.get("type") == WsMessageType.SPOTS.value:
+        if "ui_version" not in message:
+            return WsErrorType.MISSING_CLIENT_VERSION
         await send_ws_spots(websocket, send_lock, message)
         return
 
@@ -919,7 +922,7 @@ async def ws(websocket: fastapi.WebSocket):
                 continue
 
             error_type = await dispatch_ws_message(websocket, send_lock, missing_jobs, message)
-            if error_type == WsErrorType.MISSING_VERSION:
+            if error_type in (WsErrorType.MISSING_VERSION, WsErrorType.MISSING_CLIENT_VERSION):
                 await websocket.close(code=1008)
                 break
     except websockets.WebSocketDisconnect:

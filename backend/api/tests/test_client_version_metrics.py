@@ -41,7 +41,6 @@ class ClientVersionMetricsTest(unittest.TestCase):
 
     def test_old_direct_and_cat_clients(self):
         for metadata, ui, cat, client_type, browser_type in (
-            ({}, "not_reported", "not_reported", "not_reported", "not_reported"),
             (
                 {"ui_version": None, "catserver_version": None},
                 "development",
@@ -151,8 +150,8 @@ class ClientVersionMetricsTest(unittest.TestCase):
         before = sum(s.value for s in metrics.CLIENT_VERSION_REPORTS.collect()[0].samples if s.name == REPORTS)
         with self.client.websocket_connect("/ws") as socket:
             for message in (
-                {"version": 1, "type": "spots", "action": "bad"},
-                {"version": 1, "type": "spots", "action": "catch_up"},
+                {"version": 1, "type": "spots", "action": "bad", "ui_version": None},
+                {"version": 1, "type": "spots", "action": "catch_up", "ui_version": None},
                 {"version": 2, "type": "spots", "action": "initial"},
                 {"version": 1, "type": "unknown"},
             ):
