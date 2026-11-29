@@ -53,9 +53,9 @@
     },
     {
       "id": 26,
-      "title": "Active installations",
+      "title": "Active browser IDs",
       "type": "stat",
-      "description": "Seen during the last 10 minutes. Counts anonymous browser profiles, not verified people.",
+      "description": "Browser IDs seen during the last 10 minutes. A browser ID is the anonymous ID stored in one browser profile; one person can have several.",
       "gridPos": {
         "h": 5,
         "w": 6,
@@ -76,7 +76,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT active_now AS \"Installations\" FROM anonymous_user_counts"
+          "rawSql": "SELECT active_now AS \"Browser IDs\" FROM anonymous_user_counts"
         }
       ],
       "fieldConfig": {
@@ -117,9 +117,9 @@
     },
     {
       "id": 27,
-      "title": "Daily active installations",
+      "title": "Daily active browser IDs",
       "type": "stat",
-      "description": "Seen during the last 24 hours. Counts anonymous browser profiles, not verified people.",
+      "description": "Browser IDs seen during the last 24 hours.",
       "gridPos": {
         "h": 5,
         "w": 6,
@@ -140,7 +140,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT active_24h AS \"Installations\" FROM anonymous_user_counts"
+          "rawSql": "SELECT active_24h AS \"Browser IDs\" FROM anonymous_user_counts"
         }
       ],
       "fieldConfig": {
@@ -181,9 +181,9 @@
     },
     {
       "id": 28,
-      "title": "Weekly active installations",
+      "title": "Weekly active browser IDs",
       "type": "stat",
-      "description": "Seen during the last 7 days. Counts anonymous browser profiles, not verified people.",
+      "description": "Browser IDs seen during the last 7 days.",
       "gridPos": {
         "h": 5,
         "w": 6,
@@ -204,7 +204,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT active_7d AS \"Installations\" FROM anonymous_user_counts"
+          "rawSql": "SELECT active_7d AS \"Browser IDs\" FROM anonymous_user_counts"
         }
       ],
       "fieldConfig": {
@@ -245,9 +245,9 @@
     },
     {
       "id": 29,
-      "title": "Monthly active installations",
+      "title": "Monthly active browser IDs",
       "type": "stat",
-      "description": "Seen during the last 30 days. Counts anonymous browser profiles, not verified people.",
+      "description": "Browser IDs seen during the last 30 days.",
       "gridPos": {
         "h": 5,
         "w": 6,
@@ -268,7 +268,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT active_30d AS \"Installations\" FROM anonymous_user_counts"
+          "rawSql": "SELECT active_30d AS \"Browser IDs\" FROM anonymous_user_counts"
         }
       ],
       "fieldConfig": {
@@ -309,9 +309,9 @@
     },
     {
       "id": 30,
-      "title": "New installations \u00b7 24h",
+      "title": "New browser IDs \u00b7 24h",
       "type": "stat",
-      "description": "Browser identities first seen during the last 24 hours.",
+      "description": "Browser IDs first seen during the last 24 hours.",
       "gridPos": {
         "h": 5,
         "w": 12,
@@ -332,7 +332,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT new_24h AS \"Installations\" FROM anonymous_user_counts"
+          "rawSql": "SELECT new_24h AS \"Browser IDs\" FROM anonymous_user_counts"
         }
       ],
       "fieldConfig": {
@@ -373,7 +373,7 @@
     },
     {
       "id": 31,
-      "title": "Returning installations \u00b7 7d",
+      "title": "Returning browser IDs \u00b7 7d",
       "type": "stat",
       "description": "Active in the last 7 days and first seen before that window.",
       "gridPos": {
@@ -396,7 +396,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT returning_7d AS \"Installations\" FROM anonymous_user_counts"
+          "rawSql": "SELECT returning_7d AS \"Browser IDs\" FROM anonymous_user_counts"
         }
       ],
       "fieldConfig": {
@@ -450,9 +450,9 @@
     },
     {
       "id": 38,
-      "title": "Unique installation activity",
+      "title": "Active browser IDs over time",
       "type": "timeseries",
-      "description": "Historical daily, rolling 7-day and rolling 30-day unique browser installations.",
+      "description": "Daily, rolling 7-day and rolling 30-day active browser IDs, and new browser IDs per day.",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -527,9 +527,9 @@
     },
     {
       "id": 32,
-      "title": "CAT installations \u00b7 30d",
+      "title": "CAT browser IDs \u00b7 30d",
       "type": "stat",
-      "description": "Unique browser identities that used a valid CATServer release during the last 30 days.",
+      "description": "Browser IDs that used a valid CATServer release during the last 30 days.",
       "gridPos": {
         "h": 5,
         "w": 8,
@@ -550,7 +550,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT cat_30d AS \"Installations\" FROM anonymous_user_counts"
+          "rawSql": "SELECT cat_30d AS \"Browser IDs\" FROM anonymous_user_counts"
         }
       ],
       "fieldConfig": {
@@ -591,9 +591,9 @@
     },
     {
       "id": 33,
-      "title": "Direct web installations \u00b7 30d",
+      "title": "Direct web browser IDs \u00b7 30d",
       "type": "stat",
-      "description": "Unique browser identities that used the direct backend during the last 30 days.",
+      "description": "Browser IDs that used the direct backend during the last 30 days.",
       "gridPos": {
         "h": 5,
         "w": 8,
@@ -614,7 +614,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT direct_30d AS \"Installations\" FROM anonymous_user_counts"
+          "rawSql": "SELECT direct_30d AS \"Browser IDs\" FROM anonymous_user_counts"
         }
       ],
       "fieldConfig": {
@@ -657,7 +657,7 @@
       "id": 34,
       "title": "CAT and direct \u00b7 30d",
       "type": "stat",
-      "description": "Installations observed in both CAT and direct-web modes during the last 30 days.",
+      "description": "Browser IDs observed in both CAT and direct-web modes during the last 30 days.",
       "gridPos": {
         "h": 5,
         "w": 8,
@@ -678,7 +678,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT both_30d AS \"Installations\" FROM anonymous_user_counts"
+          "rawSql": "SELECT both_30d AS \"Browser IDs\" FROM anonymous_user_counts"
         }
       ],
       "fieldConfig": {
@@ -721,7 +721,7 @@
       "id": 39,
       "title": "CAT and direct usage",
       "type": "timeseries",
-      "description": "Daily unique installations by observed access mode. CAT and direct populations can overlap.",
+      "description": "Daily active browser IDs by observed access mode. CAT and direct can overlap.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -785,7 +785,7 @@
       "id": 40,
       "title": "Daily CAT adoption",
       "type": "timeseries",
-      "description": "Share of daily active identified installations that used CATServer.",
+      "description": "Share of daily active browser IDs that used CATServer.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -862,7 +862,7 @@
       "id": 45,
       "title": "DAU / MAU stickiness",
       "type": "timeseries",
-      "description": "Daily active installations as a percentage of rolling 30-day active installations.",
+      "description": "Daily active browser IDs as a percentage of rolling 30-day active browser IDs.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -924,9 +924,9 @@
     },
     {
       "id": 46,
-      "title": "Installation return rate",
+      "title": "Browser ID return rate",
       "type": "timeseries",
-      "description": "Share of each installation cohort seen again within 7 or 30 days. Recent incomplete cohorts are omitted.",
+      "description": "Share of each day's new browser IDs seen again within 7 or 30 days. Recent incomplete cohorts are omitted.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -1112,7 +1112,7 @@
     {
       "type": "timeseries",
       "title": "History returned records",
-      "description": "Returned records or samples per second, not requests or unique users.",
+      "description": "Returned records or samples per second, not requests.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"

@@ -48,13 +48,13 @@
       },
       "id": 100,
       "panels": [],
-      "title": "Live client fleet",
+      "title": "Open tabs by version",
       "type": "row"
     },
     {
       "type": "table",
-      "title": "UI versions \u00b7 count / percentage",
-      "description": "Open spot subscriptions by reported UI version. Percentage is the share of all open spot subscriptions, not unique people.",
+      "title": "Open tabs by UI version",
+      "description": "Open tabs by reported UI version. Percentage is the share of all open tabs.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -183,7 +183,7 @@
     },
     {
       "type": "bargauge",
-      "title": "Active by CAT version",
+      "title": "Open tabs by CAT version",
       "description": "Includes development, not_reported, invalid and other. CAT none means direct web.",
       "datasource": {
         "type": "prometheus",
@@ -238,8 +238,8 @@
     },
     {
       "type": "bargauge",
-      "title": "CAT version adoption percentage",
-      "description": "Share of all open spot subscriptions, including unknown buckets. Not release popularity among unique people.",
+      "title": "Open tabs by CAT version \u00b7 %",
+      "description": "Share of all open tabs, including unknown buckets.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -294,7 +294,7 @@
     {
       "type": "timeseries",
       "title": "Version reporting coverage",
-      "description": "Both valid fields includes development UI and direct web CAT none. Legacy / unreported misses either field. Invalid/other may leave a gap; these two series are not a full partition.",
+      "description": "Share of open tabs that report their versions. Both valid fields includes development UI and direct web CAT none. Legacy / unreported misses either field. Invalid/other may leave a gap; these two series are not a full partition.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -368,14 +368,14 @@
       },
       "id": 101,
       "panels": [],
-      "title": "Unique installations by version",
+      "title": "Browser IDs by version",
       "type": "row"
     },
     {
       "id": 41,
-      "title": "Unique installations by UI version \u00b7 30d",
+      "title": "Browser IDs by UI version \u00b7 30d",
       "type": "table",
-      "description": "Latest reported UI version for installations active during the last 30 days.",
+      "description": "Latest reported UI version of each browser ID active during the last 30 days.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -396,7 +396,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT version AS \"UI version\", installations AS \"Installations\" FROM anonymous_ui_version_counts ORDER BY installations DESC, version"
+          "rawSql": "SELECT version AS \"UI version\", installations AS \"Browser IDs\" FROM anonymous_ui_version_counts ORDER BY installations DESC, version"
         }
       ],
       "fieldConfig": {
@@ -415,9 +415,9 @@
     },
     {
       "id": 42,
-      "title": "Unique installations by CAT version \u00b7 30d",
+      "title": "Browser IDs by CAT version \u00b7 30d",
       "type": "table",
-      "description": "Latest valid CATServer version for installations active during the last 30 days.",
+      "description": "Latest valid CATServer version of each browser ID active during the last 30 days.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -438,7 +438,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT version AS \"CAT version\", installations AS \"Installations\" FROM anonymous_catserver_version_counts WHERE version LIKE 'catserver-v%' ORDER BY installations DESC, version"
+          "rawSql": "SELECT version AS \"CAT version\", installations AS \"Browser IDs\" FROM anonymous_catserver_version_counts WHERE version LIKE 'catserver-v%' ORDER BY installations DESC, version"
         }
       ],
       "fieldConfig": {
@@ -457,9 +457,9 @@
     },
     {
       "id": 43,
-      "title": "Unique UI version adoption",
+      "title": "UI version adoption",
       "type": "timeseries",
-      "description": "Daily unique installations by reported UI version.",
+      "description": "Daily active browser IDs by reported UI version.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -521,9 +521,9 @@
     },
     {
       "id": 44,
-      "title": "Unique CAT version adoption",
+      "title": "CAT version adoption",
       "type": "timeseries",
-      "description": "Daily unique CAT installations by reported CATServer version.",
+      "description": "Daily active CAT browser IDs by reported CATServer version.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -599,7 +599,7 @@
     {
       "type": "timeseries",
       "title": "Release checks / download requests",
-      "description": "Dispatched requests, not completed downloads, installations or unique users.",
+      "description": "Dispatched requests, not completed downloads.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -654,7 +654,7 @@
     {
       "type": "timeseries",
       "title": "UI refresh outcome rate",
-      "description": "Best-effort coordinator events per second. These are not unique users and stages do not necessarily have one-to-one delivery.",
+      "description": "Best-effort coordinator events per second. Stages do not necessarily have one-to-one delivery.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -771,13 +771,13 @@
       },
       "id": 103,
       "panels": [],
-      "title": "Client environment",
+      "title": "Environment",
       "type": "row"
     },
     {
       "type": "piechart",
-      "title": "Active clients by device class",
-      "description": "Open spot subscriptions classified by the browser as mobile or desktop. Legacy and invalid reports remain visible. These are not unique users.",
+      "title": "Open tabs by device class",
+      "description": "Open tabs classified by the browser as mobile or desktop. Legacy and invalid reports remain visible.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -846,7 +846,7 @@
     {
       "type": "timeseries",
       "title": "Device class over time",
-      "description": "Open spot subscriptions by browser-reported device class. These are not unique users.",
+      "description": "Open tabs by browser-reported device class.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -900,8 +900,8 @@
     },
     {
       "type": "piechart",
-      "title": "Active clients by browser family",
-      "description": "Open spot subscriptions classified as Chrome, Edge, Firefox, Safari or other. Legacy and invalid reports remain visible. These are not unique users.",
+      "title": "Open tabs by browser family",
+      "description": "Open tabs classified as Chrome, Edge, Firefox, Safari or other. Legacy and invalid reports remain visible.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -970,7 +970,7 @@
     {
       "type": "timeseries",
       "title": "Browser family over time",
-      "description": "Open spot subscriptions by reported browser family. These are not unique users.",
+      "description": "Open tabs by reported browser family.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -1024,8 +1024,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Client software over time",
-      "description": "Open spot subscriptions by reported software ID. Older clients appear as not_reported. These are not unique users.",
+      "title": "Software over time",
+      "description": "Open tabs by reported software ID. Older versions appear as not_reported.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
