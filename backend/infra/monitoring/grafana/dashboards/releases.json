@@ -459,7 +459,7 @@
       "id": 43,
       "title": "UI version adoption",
       "type": "timeseries",
-      "description": "Daily active browser IDs by reported UI version.",
+      "description": "Daily active browser IDs by reported UI version. Stacked to 100%; hover for counts.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -495,11 +495,11 @@
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 1,
-            "fillOpacity": 10,
+            "fillOpacity": 70,
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
-              "mode": "none",
+              "mode": "percent",
               "group": "A"
             }
           },
@@ -523,7 +523,7 @@
       "id": 44,
       "title": "CAT version adoption",
       "type": "timeseries",
-      "description": "Daily active CAT browser IDs by reported CATServer version.",
+      "description": "Daily active CAT browser IDs by reported CATServer version. Stacked to 100%; hover for counts.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -559,11 +559,11 @@
             "drawStyle": "line",
             "lineInterpolation": "linear",
             "lineWidth": 1,
-            "fillOpacity": 10,
+            "fillOpacity": 70,
             "showPoints": "never",
             "spanNulls": false,
             "stacking": {
-              "mode": "none",
+              "mode": "percent",
               "group": "A"
             }
           },

@@ -1071,7 +1071,7 @@
     {
       "type": "timeseries",
       "title": "Device class over time",
-      "description": "Open tabs by browser-reported device class.",
+      "description": "Open tabs by browser-reported device class. Stacked to 100%; hover for counts.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -1098,7 +1098,19 @@
           "color": {
             "mode": "palette-classic"
           },
-          "mappings": []
+          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "percent",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
       },
@@ -1195,7 +1207,7 @@
     {
       "type": "timeseries",
       "title": "Browser family over time",
-      "description": "Open tabs by reported browser family.",
+      "description": "Open tabs by reported browser family. Stacked to 100%; hover for counts.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -1222,7 +1234,19 @@
           "color": {
             "mode": "palette-classic"
           },
-          "mappings": []
+          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "percent",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
       },
@@ -1250,7 +1274,7 @@
     {
       "type": "timeseries",
       "title": "Software over time",
-      "description": "Open tabs by reported software ID. Older versions appear as not_reported.",
+      "description": "Open tabs by reported software ID. Older versions appear as not_reported. Stacked to 100%; hover for counts.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -1277,7 +1301,19 @@
           "color": {
             "mode": "palette-classic"
           },
-          "mappings": []
+          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "percent",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
       },
