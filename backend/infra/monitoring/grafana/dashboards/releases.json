@@ -166,7 +166,7 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 1
       },
@@ -182,9 +182,9 @@
       "id": 6
     },
     {
-      "type": "bargauge",
+      "type": "table",
       "title": "Open tabs by CAT version",
-      "description": "Includes development, not_reported, invalid and other. CAT none means direct web.",
+      "description": "Open tabs by reported CATServer version, including development, not_reported, invalid and other. CAT none means direct web. Percentage is the share of all open tabs.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -193,103 +193,123 @@
         {
           "refId": "A",
           "expr": "sum by (catserver_version) (holycluster_api_client_version_active)",
-          "legendFormat": "{{catserver_version}}",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
           "instant": true,
           "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "mappings": []
+          "format": "table"
         },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 9
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
-      },
-      "id": 8
-    },
-    {
-      "type": "bargauge",
-      "title": "Open tabs by CAT version \u00b7 %",
-      "description": "Share of all open tabs, including unknown buckets.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
         {
-          "refId": "A",
+          "refId": "B",
           "expr": "100 * sum by (catserver_version) (holycluster_api_client_version_active) / scalar(sum(holycluster_api_client_version_active) > 0)",
-          "legendFormat": "{{catserver_version}}",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
           "instant": true,
           "range": false,
-          "format": "time_series"
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "catserver_version",
+            "mode": "outer"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Time 1": true,
+              "Time 2": true
+            },
+            "indexByName": {
+              "catserver_version": 0,
+              "Value #A": 1,
+              "Value #B": 2
+            },
+            "renameByName": {
+              "catserver_version": "CAT version",
+              "Value #A": "Count",
+              "Value #B": "Percentage"
+            }
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "percent",
-          "min": 0,
           "noValue": "No data",
-          "color": {
-            "mode": "palette-classic"
-          },
           "mappings": []
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Count"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "min",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Percentage"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 9
+        "y": 1
       },
       "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Count",
+            "desc": true
+          }
+        ]
       },
-      "id": 9
+      "id": 8
     },
     {
       "type": "timeseries",
@@ -341,7 +361,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 9
       },
       "options": {
         "legend": {
@@ -364,7 +384,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 25
+        "y": 17
       },
       "id": 101,
       "panels": [],
@@ -380,7 +400,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 26
+        "y": 18
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -422,7 +442,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 26
+        "y": 18
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -464,7 +484,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 34
+        "y": 26
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -528,7 +548,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 34
+        "y": 26
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -589,7 +609,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 42
+        "y": 34
       },
       "id": 102,
       "panels": [],
@@ -646,7 +666,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 35
       },
       "options": {
         "legend": {
@@ -714,7 +734,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 51
+        "y": 43
       },
       "options": {
         "legend": {
@@ -782,7 +802,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 51
+        "y": 43
       },
       "options": {
         "legend": {
