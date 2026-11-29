@@ -30,3 +30,15 @@ class PwaFilesTest(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.headers["content-type"], "image/png")
                 self.assertTrue(response.content.startswith(b"\x89PNG\r\n\x1a\n"))
+
+
+class RobotsTest(unittest.TestCase):
+    def test_robots_txt_allows_the_app(self):
+        response = TestClient(app).get("/robots.txt")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["content-type"], "text/plain; charset=utf-8")
+        self.assertEqual(
+            response.text,
+            "User-agent: *\nAllow: /\nDisallow: /grafana/\nDisallow: /errors/\n",
+        )

@@ -1605,6 +1605,12 @@ async def get_index():
     return response
 
 
+@app.get("/robots.txt", response_class=PlainTextResponse)
+async def get_robots():
+    # Internal tools proxied on the same host; crawlers that still load the app are counted as browser_type "bot"
+    return "User-agent: *\nAllow: /\nDisallow: /grafana/\nDisallow: /errors/\n"
+
+
 @app.get("/manifest.webmanifest")
 async def get_manifest():
     manifest_path = settings.ui_dist_path / "manifest.webmanifest"
