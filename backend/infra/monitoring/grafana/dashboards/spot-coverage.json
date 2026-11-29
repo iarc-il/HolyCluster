@@ -272,7 +272,7 @@
       "id": 4,
       "title": "Selected-range coverage by service",
       "type": "table",
-      "description": "Finalized eligible comparisons only. Our spots and their spots are counted separately for each service, not global ingestion counts. Eligible now is independent of past outcomes. Eligible share is the fraction of observed gauge samples, not wall-clock uptime; telemetry gaps are not measured. No percentage is shown for zero denominators or missing data.",
+      "description": "Finalized eligible comparisons in the selected range. We have: share of the service's spots that HolyCluster also had (red below 70%, green from 85%). They have: share of our spots that the service also had. Comparable: share of observed samples where the pair could be compared, not wall-clock uptime. Unknown means missing data or a zero denominator.",
       "gridPos": {
         "h": 9,
         "w": 24,
@@ -284,42 +284,6 @@
         "uid": "victoriametrics"
       },
       "targets": [
-        {
-          "refId": "A",
-          "expr": "sum by (service) (increase(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched|holy_only\"}[$__range]))",
-          "legendFormat": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
-        {
-          "refId": "B",
-          "expr": "sum by (service) (increase(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched|service_only\"}[$__range]))",
-          "legendFormat": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
-        {
-          "refId": "C",
-          "expr": "sum by (service) (increase(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched\"}[$__range]))",
-          "legendFormat": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
         {
           "refId": "D",
           "expr": "sum by (service) (increase(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"holy_only\"}[$__range]))",
@@ -369,30 +333,6 @@
           "format": "table"
         },
         {
-          "refId": "H",
-          "expr": "100 * (sum by (service) (increase(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched\"}[$__range]))) / (sum by (service) (increase(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched|holy_only|service_only\"}[$__range])) > 0)",
-          "legendFormat": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
-        {
-          "refId": "I",
-          "expr": "min by (service) (holycluster_coverage_comparison_eligible{service=~\"${service:regex}\"})",
-          "legendFormat": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "table"
-        },
-        {
           "refId": "J",
           "expr": "100 * min by (service) (avg_over_time(holycluster_coverage_comparison_eligible{service=~\"${service:regex}\"}[$__range]))",
           "legendFormat": "",
@@ -430,7 +370,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "They have (% of our spots)"
+              "options": "We have"
             },
             "properties": [
               {
@@ -444,106 +384,98 @@
               {
                 "id": "decimals",
                 "value": 1
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "We have (% of their spots)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percent"
               },
               {
-                "id": "max",
-                "value": 100
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Shared coverage / Jaccard (%)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percent"
-              },
-              {
-                "id": "max",
-                "value": 100
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Eligible share of observed samples (%)"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "percent"
-              },
-              {
-                "id": "max",
-                "value": 100
-              },
-              {
-                "id": "decimals",
-                "value": 1
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Eligible now (0/1)"
-            },
-            "properties": [
-              {
-                "id": "mappings",
-                "value": [
-                  {
-                    "type": "value",
-                    "options": {
-                      "0": {
-                        "text": "Ineligible",
-                        "color": "gray"
-                      },
-                      "1": {
-                        "text": "Eligible",
-                        "color": "green"
-                      }
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 70
+                    },
+                    {
+                      "color": "green",
+                      "value": 85
                     }
-                  }
-                ]
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "Matched"
+              "options": "They have"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Comparable"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "We missed"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "mode": "fixed",
-                  "fixedColor": "green"
+                  "fixedColor": "red"
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
                 }
               }
             ]
@@ -560,20 +492,11 @@
                   "mode": "fixed",
                   "fixedColor": "orange"
                 }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "We missed"
-            },
-            "properties": [
+              },
               {
-                "id": "color",
+                "id": "custom.cellOptions",
                 "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
+                  "type": "color-text"
                 }
               }
             ]
@@ -594,15 +517,10 @@
             "include": {
               "names": [
                 "service",
-                "Value #A",
-                "Value #B",
-                "Value #C",
-                "Value #D",
-                "Value #E",
-                "Value #F",
                 "Value #G",
-                "Value #H",
-                "Value #I",
+                "Value #F",
+                "Value #E",
+                "Value #D",
                 "Value #J"
               ]
             }
@@ -614,29 +532,19 @@
             "excludeByName": {},
             "indexByName": {
               "service": 0,
-              "Value #A": 1,
-              "Value #B": 2,
-              "Value #C": 3,
+              "Value #G": 1,
+              "Value #F": 2,
+              "Value #E": 3,
               "Value #D": 4,
-              "Value #E": 5,
-              "Value #F": 6,
-              "Value #G": 7,
-              "Value #H": 8,
-              "Value #I": 9,
-              "Value #J": 10
+              "Value #J": 5
             },
             "renameByName": {
               "service": "Service",
-              "Value #A": "Our spots",
-              "Value #B": "Their spots",
-              "Value #C": "Matched",
-              "Value #D": "They missed",
+              "Value #G": "We have",
+              "Value #F": "They have",
               "Value #E": "We missed",
-              "Value #F": "They have (% of our spots)",
-              "Value #G": "We have (% of their spots)",
-              "Value #H": "Shared coverage / Jaccard (%)",
-              "Value #I": "Eligible now (0/1)",
-              "Value #J": "Eligible share of observed samples (%)"
+              "Value #D": "They missed",
+              "Value #J": "Comparable"
             }
           }
         }
