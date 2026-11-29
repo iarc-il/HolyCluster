@@ -78,11 +78,12 @@ services:
     environment:
       COLLECTOR_METRICS_PORT: ${COLLECTOR_METRICS_PORT:-9101}
     healthcheck:
-      test: ["CMD", "python", "-c", "import os, urllib.request; urllib.request.urlopen('http://127.0.0.1:' + os.environ['COLLECTOR_METRICS_PORT'] + '/metrics', timeout=3)"]
-      interval: 5s
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/$$COLLECTOR_METRICS_PORT && printf 'GET /metrics HTTP/1.0\\r\\n\\r\\n' >&3 && read -r status <&3 && [[ $$status == *' 200 '* ]]"]
+      interval: 30s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
     volumes:
       - ${LOG_DIR}:${LOG_DIR}
     cap_add:
@@ -101,11 +102,12 @@ services:
     env_file:
       - .env
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9102/health', timeout=3)"]
-      interval: 5s
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9102 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && read -r status <&3 && [[ $$status == *' 200 '* ]]"]
+      interval: 30s
       timeout: 5s
-      retries: 5
-      start_period: 10s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
     volumes:
       - ${LOG_DIR}:${LOG_DIR}
     cap_drop:
@@ -131,11 +133,12 @@ services:
       - ${CATSERVER_MSI_DIR}:${CATSERVER_MSI_DIR}
       - ${LOG_DIR}:${LOG_DIR}
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
-      interval: 3s
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8000 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && read -r status <&3 && [[ $$status == *' 200 '* ]]"]
+      interval: 30s
       timeout: 5s
-      retries: 5
-      start_period: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 1s
 
   victoriametrics:
     image: victoriametrics/victoria-metrics:v1.126.0
