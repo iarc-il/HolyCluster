@@ -68,8 +68,8 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "instant": true,
-          "range": false,
+          "instant": false,
+          "range": true,
           "format": "time_series"
         }
       ],
@@ -79,9 +79,18 @@
           "min": 0,
           "noValue": "No data",
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
-          "mappings": []
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -101,8 +110,9 @@
         },
         "orientation": "horizontal",
         "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
+        "graphMode": "area",
+        "displayMode": "basic",
+        "textMode": "value"
       },
       "id": 3
     },
@@ -123,8 +133,8 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "instant": true,
-          "range": false,
+          "instant": false,
+          "range": true,
           "format": "time_series"
         }
       ],
@@ -134,9 +144,18 @@
           "min": 0,
           "noValue": "No data",
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
-          "mappings": []
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -156,8 +175,9 @@
         },
         "orientation": "horizontal",
         "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
+        "graphMode": "area",
+        "displayMode": "basic",
+        "textMode": "value"
       },
       "id": 4
     },
@@ -178,8 +198,8 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "instant": true,
-          "range": false,
+          "instant": false,
+          "range": true,
           "format": "time_series"
         }
       ],
@@ -189,9 +209,18 @@
           "min": 0,
           "noValue": "No data",
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
-          "mappings": []
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
         },
         "overrides": []
       },
@@ -211,8 +240,9 @@
         },
         "orientation": "horizontal",
         "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
+        "graphMode": "area",
+        "displayMode": "basic",
+        "textMode": "value"
       },
       "id": 5
     },

@@ -189,7 +189,7 @@
       "id": 3,
       "title": "Feed freshness \u2014 age since last observation",
       "type": "stat",
-      "description": "Seconds since the last successful feed operation. Zero or absent timestamps are unknown.",
+      "description": "Seconds since the last successful feed operation. Zero or absent timestamps are unknown. Yellow after 5 minutes, red after 15 minutes.",
       "gridPos": {
         "h": 8,
         "w": 8,
@@ -220,7 +220,7 @@
           "min": 0,
           "noValue": "Unknown",
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
           "mappings": [
             {
@@ -233,7 +233,24 @@
                 }
               }
             }
-          ]
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 900
+              }
+            ]
+          }
         },
         "overrides": []
       },
