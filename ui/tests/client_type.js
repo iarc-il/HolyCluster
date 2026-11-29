@@ -93,3 +93,32 @@ it("detects Brave when it hides its brand", () => {
         }),
     ).toBe("brave");
 });
+
+it.each([
+    "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)",
+    "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ShapBot/0.1.0",
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Spiderworld-LAB",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 HeadlessChrome/130.0.0.0 Safari/537.36",
+])("classifies %s as a bot", userAgent => {
+    expect(browser_type({ userAgent })).toBe("bot");
+});
+
+it("classifies automated browsers as bots", () => {
+    expect(
+        browser_type({
+            userAgent: "Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36",
+            userAgentData: { brands: [{ brand: "Google Chrome", version: "130" }] },
+            webdriver: true,
+        }),
+    ).toBe("bot");
+});
+
+it("does not classify phone models ending in bot as bots", () => {
+    expect(
+        browser_type({
+            userAgent:
+                "Mozilla/5.0 (Linux; Android 12; CUBOT X70) Chrome/130.0.0.0 Mobile Safari/537.36",
+        }),
+    ).toBe("chrome");
+});

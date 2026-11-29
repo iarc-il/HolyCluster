@@ -37,7 +37,11 @@ const USER_AGENT_FAMILIES = [
     [/Safari/i, "safari"],
 ];
 
+// Only matches crawlers that identify themselves; "bot/" avoids phone models like CUBOT
+const BOT_PATTERN = /bot\/|spider|crawl|headless/i;
+
 export function browser_type(navigator_object = window.navigator) {
+    if (navigator_object.webdriver || BOT_PATTERN.test(navigator_object.userAgent)) return "bot";
     const brands =
         navigator_object.userAgentData?.brands?.map(({ brand }) => brand.toLowerCase()) ?? [];
     // Brave hides its brand in some versions but always exposes navigator.brave
