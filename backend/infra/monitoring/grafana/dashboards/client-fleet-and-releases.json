@@ -52,226 +52,6 @@
       "type": "row"
     },
     {
-      "type": "stat",
-      "title": "Active spot subscribers",
-      "description": "Anonymous open spot subscriptions, not unique users.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(holycluster_api_client_version_active)",
-          "legendFormat": "Active spot subscribers",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "mappings": []
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 0,
-        "y": 1
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
-      },
-      "id": 2
-    },
-    {
-      "type": "stat",
-      "title": "Direct web subscribers",
-      "description": "Explicit CATServer none only.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(holycluster_api_client_version_active{catserver_version=\"none\"})",
-          "legendFormat": "Direct web subscribers",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "mappings": []
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 6,
-        "y": 1
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
-      },
-      "id": 3
-    },
-    {
-      "type": "timeseries",
-      "title": "Open subscriptions using CAT",
-      "description": "All reported CAT version categories, including invalid and other. Direct and not_reported subscriptions are excluded.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(holycluster_api_client_version_active{catserver_version!~\"none|not_reported\"})",
-          "legendFormat": "CAT subscribers",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "mappings": []
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 12,
-        "y": 1
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        }
-      },
-      "id": 4
-    },
-    {
-      "type": "stat",
-      "title": "Legacy / unreported subscribers",
-      "description": "Missing either version field. Counted once per subscription, not unique people.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "sum(holycluster_api_client_version_active{ui_version=\"not_reported\"} or holycluster_api_client_version_active{catserver_version=\"not_reported\"}) or (0 * sum(holycluster_api_client_version_active))",
-          "legendFormat": "Legacy / unreported subscribers",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "mappings": []
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 18,
-        "y": 1
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
-      },
-      "id": 5
-    },
-    {
       "type": "table",
       "title": "UI versions \u00b7 count / percentage",
       "description": "Open spot subscriptions by reported UI version. Percentage is the share of all open spot subscriptions, not unique people.",
@@ -388,7 +168,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 6
+        "y": 1
       },
       "options": {
         "showHeader": true,
@@ -439,7 +219,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 14
+        "y": 9
       },
       "options": {
         "reduceOptions": {
@@ -494,7 +274,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 14
+        "y": 9
       },
       "options": {
         "reduceOptions": {
@@ -561,7 +341,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 22
+        "y": 17
       },
       "options": {
         "legend": {
@@ -584,7 +364,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 25
       },
       "id": 101,
       "panels": [],
@@ -600,7 +380,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 31
+        "y": 26
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -642,7 +422,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 31
+        "y": 26
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -684,7 +464,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 39
+        "y": 34
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -748,7 +528,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 39
+        "y": 34
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -809,7 +589,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 47
+        "y": 42
       },
       "id": 102,
       "panels": [],
@@ -854,7 +634,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 48
+        "y": 43
       },
       "options": {
         "legend": {
@@ -909,7 +689,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 56
+        "y": 51
       },
       "options": {
         "legend": {
@@ -964,7 +744,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 56
+        "y": 51
       },
       "options": {
         "legend": {
@@ -987,7 +767,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 64
+        "y": 59
       },
       "id": 103,
       "panels": [],
@@ -1032,7 +812,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 65
+        "y": 60
       },
       "options": {
         "pieType": "donut",
@@ -1101,7 +881,7 @@
         "h": 8,
         "w": 16,
         "x": 8,
-        "y": 65
+        "y": 60
       },
       "options": {
         "legend": {
@@ -1156,7 +936,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 73
+        "y": 68
       },
       "options": {
         "pieType": "donut",
@@ -1225,7 +1005,7 @@
         "h": 8,
         "w": 16,
         "x": 8,
-        "y": 73
+        "y": 68
       },
       "options": {
         "legend": {
@@ -1280,7 +1060,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 81
+        "y": 76
       },
       "options": {
         "legend": {

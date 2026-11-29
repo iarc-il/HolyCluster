@@ -314,7 +314,7 @@
       "description": "Browser identities first seen during the last 24 hours.",
       "gridPos": {
         "h": 5,
-        "w": 8,
+        "w": 12,
         "x": 0,
         "y": 6
       },
@@ -378,8 +378,8 @@
       "description": "Active in the last 7 days and first seen before that window.",
       "gridPos": {
         "h": 5,
-        "w": 8,
-        "x": 8,
+        "w": 12,
+        "x": 12,
         "y": 6
       },
       "datasource": {
@@ -436,207 +436,12 @@
       }
     },
     {
-      "id": 35,
-      "title": "Live identified installations",
-      "type": "stat",
-      "description": "Distinct identified browser installations with an open spot subscription.",
-      "gridPos": {
-        "h": 5,
-        "w": 8,
-        "x": 16,
-        "y": 6
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "holycluster_api_anonymous_user_active",
-          "legendFormat": "Live identified installations",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "mappings": []
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "textMode": "auto"
-      }
-    },
-    {
-      "id": 36,
-      "title": "Live identified connections",
-      "type": "stat",
-      "description": "Open identified spot subscriptions. Multiple tabs can belong to one installation.",
-      "gridPos": {
-        "h": 5,
-        "w": 12,
-        "x": 0,
-        "y": 11
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "holycluster_api_anonymous_user_connections_active",
-          "legendFormat": "Live identified connections",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "mappings": []
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "textMode": "auto"
-      }
-    },
-    {
-      "id": 37,
-      "title": "Connections per installation",
-      "type": "stat",
-      "description": "Live identified connections divided by distinct live installations.",
-      "gridPos": {
-        "h": 5,
-        "w": 12,
-        "x": 12,
-        "y": 11
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "holycluster_api_anonymous_user_connections_active / holycluster_api_anonymous_user_active",
-          "legendFormat": "Connections per installation",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "min": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "mappings": []
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "textMode": "auto"
-      }
-    },
-    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 16
+        "y": 11
       },
       "id": 101,
       "panels": [],
@@ -652,7 +457,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 17
+        "y": 12
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -713,7 +518,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 25
+        "y": 20
       },
       "id": 102,
       "panels": [],
@@ -729,7 +534,7 @@
         "h": 5,
         "w": 8,
         "x": 0,
-        "y": 26
+        "y": 21
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -793,7 +598,7 @@
         "h": 5,
         "w": 8,
         "x": 8,
-        "y": 26
+        "y": 21
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -857,7 +662,7 @@
         "h": 5,
         "w": 8,
         "x": 16,
-        "y": 26
+        "y": 21
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -921,7 +726,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 31
+        "y": 26
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -985,7 +790,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 31
+        "y": 26
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -1046,7 +851,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 34
       },
       "id": 103,
       "panels": [],
@@ -1062,7 +867,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 40
+        "y": 35
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -1126,7 +931,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 40
+        "y": 35
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -1187,7 +992,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 48
+        "y": 43
       },
       "id": 104,
       "panels": [],
@@ -1232,7 +1037,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 44
       },
       "options": {
         "legend": {
@@ -1287,7 +1092,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 57
+        "y": 52
       },
       "options": {
         "legend": {
@@ -1342,7 +1147,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 57
+        "y": 52
       },
       "options": {
         "legend": {
