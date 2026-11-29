@@ -21,12 +21,21 @@ def get_telnet_clusters_list(csv_path: str):
             reader = csv.DictReader(filtered_lines)
             servers = list(reader)
             names = set()
+            ssids = set()
             for server in servers:
                 name = server.get("name")
                 validate_telnet_source(name)
                 if name in names:
                     raise ValueError("Duplicate Telnet source name")
                 names.add(name)
+                # Each node gets its own SSID so a callsign is never logged in on more than one node,
+                # because the DX cluster network refuses a callsign on more than 3 nodes.
+                ssid = server.get("ssid") or ""
+                if not ssid.isdigit() or not 1 <= int(ssid) <= 15:
+                    raise ValueError(f"Telnet source {name} needs an SSID from 1 to 15")
+                if ssid in ssids:
+                    raise ValueError("Duplicate Telnet source SSID")
+                ssids.add(ssid)
             logger.debug(f"{servers=}")
     except FileNotFoundError:
         logger.error(f"The file {csv_path} was not found.")
@@ -42,6 +51,9 @@ def run_concurrent_telnet_connections(output_queue: asyncio.Queue, spot_tracker=
     """
     if settings.username_for_telnet_clusters == "":
         logger.error("USERNAME_FOR_TELNET_CLUSTERS must not be empty")
+        sys.exit(1)
+    if "-" in settings.username_for_telnet_clusters:
+        logger.error("USERNAME_FOR_TELNET_CLUSTERS must be a base callsign; each node adds its own SSID")
         sys.exit(1)
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
@@ -85,7 +97,7 @@ def run_concurrent_telnet_connections(output_queue: asyncio.Queue, spot_tracker=
             telnet_and_collect(
                 host,
                 port,
-                settings.username_for_telnet_clusters,
+                f"{settings.username_for_telnet_clusters}-{server['ssid']}",
                 cluster_log_dir,
                 output_queue,
                 source=server["name"],

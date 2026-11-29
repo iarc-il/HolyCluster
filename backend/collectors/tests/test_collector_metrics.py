@@ -388,7 +388,8 @@ class MetricsTest(IsolatedAsyncioTestCase):
 
     async def test_configured_sources_are_registered_before_connections_start(self):
         servers = [
-            {"name": name, "hostname": "private-host", "port": "7300"} for name in ("DXUSA", "K7AR", "AI9T", "NC7J")
+            {"name": name, "hostname": "private-host", "port": "7300", "ssid": str(ssid)}
+            for ssid, name in enumerate(("DXUSA", "K7AR", "AI9T", "NC7J"), start=1)
         ]
         with (
             patch.object(telnet_runner, "metrics", self.metrics),
