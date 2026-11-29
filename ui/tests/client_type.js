@@ -34,7 +34,17 @@ it.each([
     ["Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36 Edg/130.0.0.0", "edge"],
     ["Mozilla/5.0 Firefox/132.0", "firefox"],
     ["Mozilla/5.0 Version/18.0 Safari/605.1.15", "safari"],
-    ["Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36 OPR/115.0.0.0", "other"],
+    ["Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36 OPR/115.0.0.0", "opera"],
+    [
+        "Mozilla/5.0 (Linux; Android 10; K) SamsungBrowser/31.0 Chrome/148.0.0.0 Mobile Safari/537.36",
+        "samsung",
+    ],
+    ["Mozilla/5.0 Chrome/130.0.0.0 YaBrowser/24.1.0.0 Safari/537.36", "yandex"],
+    ["Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36 Vivaldi/6.9", "vivaldi"],
+    [
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+        "other",
+    ],
 ])("classifies browser families", (userAgent, expected) => {
     expect(browser_type({ userAgent })).toBe(expected);
 });
@@ -52,4 +62,34 @@ it("uses browser brands before the user-agent fallback", () => {
             userAgentData: { brands: [{ brand: "Chromium", version: "130" }] },
         }),
     ).toBe("other");
+});
+
+it.each([
+    ["Opera", "opera"],
+    ["Brave", "brave"],
+    ["Samsung Internet", "samsung"],
+    ["YaBrowser", "yandex"],
+    ["Google Chrome", "chrome"],
+])("classifies the %s brand", (brand, expected) => {
+    expect(
+        browser_type({
+            userAgent: "Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36",
+            userAgentData: {
+                brands: [
+                    { brand: "Chromium", version: "130" },
+                    { brand, version: "130" },
+                ],
+            },
+        }),
+    ).toBe(expected);
+});
+
+it("detects Brave when it hides its brand", () => {
+    expect(
+        browser_type({
+            userAgent: "Mozilla/5.0 Chrome/130.0.0.0 Safari/537.36",
+            userAgentData: { brands: [{ brand: "Chromium", version: "130" }] },
+            brave: { isBrave: () => Promise.resolve(true) },
+        }),
+    ).toBe("brave");
 });

@@ -17,18 +17,36 @@ export function client_type(navigator_object = window.navigator) {
     return is_mobile_client(navigator_object) ? "mobile" : "desktop";
 }
 
+const BRAND_FAMILIES = [
+    ["edge", "edge"],
+    ["opera", "opera"],
+    ["brave", "brave"],
+    ["samsung", "samsung"],
+    ["yabrowser", "yandex"],
+    ["google chrome", "chrome"],
+];
+
+const USER_AGENT_FAMILIES = [
+    [/EdgA|EdgiOS|Edg\//i, "edge"],
+    [/OPR|Opera/i, "opera"],
+    [/SamsungBrowser/i, "samsung"],
+    [/YaBrowser/i, "yandex"],
+    [/Vivaldi/i, "vivaldi"],
+    [/Firefox|FxiOS/i, "firefox"],
+    [/Chrome|CriOS/i, "chrome"],
+    [/Safari/i, "safari"],
+];
+
 export function browser_type(navigator_object = window.navigator) {
     const brands =
         navigator_object.userAgentData?.brands?.map(({ brand }) => brand.toLowerCase()) ?? [];
-    if (brands.some(brand => brand.includes("edge"))) return "edge";
-    if (brands.some(brand => brand.includes("google chrome"))) return "chrome";
-    if (brands.length > 0) return "other";
+    // Brave hides its brand in some versions but always exposes navigator.brave
+    if (navigator_object.brave) return "brave";
+    if (brands.length > 0) {
+        const match = BRAND_FAMILIES.find(([brand]) => brands.some(name => name.includes(brand)));
+        return match?.[1] ?? "other";
+    }
 
-    const user_agent = navigator_object.userAgent;
-    if (/EdgA|EdgiOS|Edg\//i.test(user_agent)) return "edge";
-    if (/Firefox|FxiOS/i.test(user_agent)) return "firefox";
-    if (/OPR|Opera|SamsungBrowser/i.test(user_agent)) return "other";
-    if (/Chrome|CriOS/i.test(user_agent)) return "chrome";
-    if (/Safari/i.test(user_agent)) return "safari";
-    return "other";
+    const match = USER_AGENT_FAMILIES.find(([pattern]) => pattern.test(navigator_object.userAgent));
+    return match?.[1] ?? "other";
 }
