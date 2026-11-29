@@ -272,7 +272,7 @@
       "id": 4,
       "title": "Selected-range coverage by service",
       "type": "table",
-      "description": "Finalized eligible comparisons only. Holy and service totals are distinct populations for each pair, not global ingestion counts. Eligible now is independent of past outcomes. Eligible share is the fraction of observed gauge samples, not wall-clock uptime; telemetry gaps are not measured. No percentage is shown for zero denominators or missing data.",
+      "description": "Finalized eligible comparisons only. Our spots and their spots are counted separately for each service, not global ingestion counts. Eligible now is independent of past outcomes. Eligible share is the fraction of observed gauge samples, not wall-clock uptime; telemetry gaps are not measured. No percentage is shown for zero denominators or missing data.",
       "gridPos": {
         "h": 9,
         "w": 24,
@@ -430,7 +430,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Competitor coverage of Holy (%)"
+              "options": "They have (% of our spots)"
             },
             "properties": [
               {
@@ -450,7 +450,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Holy coverage of competitor (%)"
+              "options": "We have (% of their spots)"
             },
             "properties": [
               {
@@ -551,7 +551,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Holy only"
+              "options": "They missed"
             },
             "properties": [
               {
@@ -566,7 +566,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Service only"
+              "options": "We missed"
             },
             "properties": [
               {
@@ -627,13 +627,13 @@
             },
             "renameByName": {
               "service": "Service",
-              "Value #A": "Holy spots (matched + Holy only)",
-              "Value #B": "Service spots (matched + service only)",
+              "Value #A": "Our spots",
+              "Value #B": "Their spots",
               "Value #C": "Matched",
-              "Value #D": "Holy only",
-              "Value #E": "Service only",
-              "Value #F": "Competitor coverage of Holy (%)",
-              "Value #G": "Holy coverage of competitor (%)",
+              "Value #D": "They missed",
+              "Value #E": "We missed",
+              "Value #F": "They have (% of our spots)",
+              "Value #G": "We have (% of their spots)",
               "Value #H": "Shared coverage / Jaccard (%)",
               "Value #I": "Eligible now (0/1)",
               "Value #J": "Eligible share of observed samples (%)"
@@ -659,14 +659,14 @@
       },
       "id": 17,
       "panels": [],
-      "title": "Directional results",
+      "title": "Missed spots",
       "type": "row"
     },
     {
       "id": 5,
-      "title": "Competitor coverage of Holy \u2014 selected range",
+      "title": "Spots they missed \u2014 selected range",
       "type": "barchart",
-      "description": "Each service has its own Holy population. Green is matched; holy only is the uncovered part. Bars show counts, not signed differences. Missing results remain unknown.",
+      "description": "Our spots per service: matched, or missed by that service. Each service is compared with its own set of our spots. Bars show counts, not signed differences. Missing results remain unknown.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -743,7 +743,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "^Holy only$"
+              "options": "^They missed$"
             },
             "properties": [
               {
@@ -789,7 +789,7 @@
             "renameByName": {
               "service": "Service",
               "Value #A": "Matched",
-              "Value #B": "Holy only"
+              "Value #B": "They missed"
             }
           }
         }
@@ -813,9 +813,9 @@
     },
     {
       "id": 6,
-      "title": "Holy coverage of competitor \u2014 selected range",
+      "title": "Spots we missed \u2014 selected range",
       "type": "barchart",
-      "description": "Each service has its own service population. Green is matched. HolyCluster misses are split by correlated pipeline result. Pipeline gap means collection succeeded but no Holy output reached comparison; not observed means no pipeline event matched; unattributed preserves older or incomplete telemetry. Bars show counts.",
+      "description": "Their spots per service: matched, or missed by HolyCluster and split by the correlated pipeline result. Pipeline gap means collection succeeded but no HolyCluster output reached comparison; not observed means no pipeline event matched; unattributed preserves older or incomplete telemetry. Bars show counts.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -1142,9 +1142,9 @@
     },
     {
       "id": 8,
-      "title": "Directional coverage \u2014 5-minute windows",
+      "title": "Coverage \u2014 5-minute windows",
       "type": "timeseries",
-      "description": "Competitor coverage of Holy: matched / Holy total. Holy coverage of competitor: matched / service total. Each denominator includes matched plus its own mismatch direction. Zero denominators and missing data return unknown.",
+      "description": "We have: matched / their spots. They have: matched / our spots. Zero denominators and missing data return unknown.",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -1159,7 +1159,7 @@
         {
           "refId": "A",
           "expr": "100 * (sum by (service) (rate(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched\"}[5m]))) / (sum by (service) (rate(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched|holy_only\"}[5m])) > 0)",
-          "legendFormat": "{{service}} / Competitor coverage of Holy",
+          "legendFormat": "{{service}} / They have",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
@@ -1171,7 +1171,7 @@
         {
           "refId": "B",
           "expr": "100 * (sum by (service) (rate(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched\"}[5m]))) / (sum by (service) (rate(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched|service_only\"}[5m])) > 0)",
-          "legendFormat": "{{service}} / Holy coverage of competitor",
+          "legendFormat": "{{service}} / We have",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
@@ -1241,14 +1241,14 @@
       },
       "id": 18,
       "panels": [],
-      "title": "Mismatch analysis",
+      "title": "Missed spots over time",
       "type": "row"
     },
     {
       "id": 7,
-      "title": "Mismatch rates \u2014 Holy only and service only",
+      "title": "Missed spot rates",
       "type": "timeseries",
-      "description": "Both directions are positive rates. Holy only means missing from the competitor; service only means missing from HolyCluster. Only finalized eligible comparisons are counted.",
+      "description": "They missed: our spots the service lacked. We missed: their spots HolyCluster lacked. Only finalized eligible comparisons are counted.",
       "gridPos": {
         "h": 8,
         "w": 24,
@@ -1263,7 +1263,7 @@
         {
           "refId": "A",
           "expr": "sum by (service) (rate(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"holy_only\"}[$__rate_interval]))",
-          "legendFormat": "{{service}} / Holy only",
+          "legendFormat": "{{service}} / They missed",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
@@ -1275,7 +1275,7 @@
         {
           "refId": "B",
           "expr": "sum by (service) (rate(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"service_only\"}[$__rate_interval]))",
-          "legendFormat": "{{service}} / Service only",
+          "legendFormat": "{{service}} / We missed",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
@@ -1322,7 +1322,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": ".* / Holy only"
+              "options": ".* / They missed"
             },
             "properties": [
               {
@@ -1337,7 +1337,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": ".* / Service only"
+              "options": ".* / We missed"
             },
             "properties": [
               {
@@ -1380,9 +1380,9 @@
     },
     {
       "id": 11,
-      "title": "Holy-only examples \u2014 bounded sample, not complete counts",
+      "title": "Spots they missed \u2014 examples",
       "type": "table",
-      "description": "Uses the postgres-coverage datasource and bounded spot_coverage_samples table. Latest 100 retained examples in the selected finalization-time range. Sampling and retention mean these rows cannot reproduce metric totals. Frequency is shown in the stored unit.",
+      "description": "Bounded sample, not complete counts. Uses the postgres-coverage datasource and bounded spot_coverage_samples table. Latest 100 retained examples in the selected finalization-time range. Sampling and retention mean these rows cannot reproduce metric totals. Frequency is shown in the stored unit.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -1422,9 +1422,9 @@
     },
     {
       "id": 12,
-      "title": "Service-only examples \u2014 bounded sample, not complete counts",
+      "title": "Spots we missed \u2014 examples",
       "type": "table",
-      "description": "Uses the postgres-coverage datasource and bounded spot_coverage_samples table. Latest 100 retained examples in the selected finalization-time range. Sampling and retention mean these rows cannot reproduce metric totals. Frequency is shown in the stored unit.",
+      "description": "Bounded sample, not complete counts. Uses the postgres-coverage datasource and bounded spot_coverage_samples table. Latest 100 retained examples in the selected finalization-time range. Sampling and retention mean these rows cannot reproduce metric totals. Frequency is shown in the stored unit.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -1474,9 +1474,9 @@
       "panels": [
         {
           "id": 9,
-          "title": "Matched and population rates",
+          "title": "Matched, our and their spot rates",
           "type": "timeseries",
-          "description": "Holy total = matched + Holy only; service total = matched + service only. Population totals overlap at matched. Do not add the lines.",
+          "description": "Our spots = matched + they missed; their spots = matched + we missed. The totals overlap at matched. Do not add the lines.",
           "gridPos": {
             "h": 8,
             "w": 12,
@@ -1503,7 +1503,7 @@
             {
               "refId": "B",
               "expr": "sum by (service) (rate(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched|holy_only\"}[$__rate_interval]))",
-              "legendFormat": "{{service}} / Holy total",
+              "legendFormat": "{{service}} / Our spots",
               "datasource": {
                 "type": "prometheus",
                 "uid": "victoriametrics"
@@ -1515,7 +1515,7 @@
             {
               "refId": "C",
               "expr": "sum by (service) (rate(holycluster_coverage_outcomes_total{service=~\"${service:regex}\",result=~\"matched|service_only\"}[$__rate_interval]))",
-              "legendFormat": "{{service}} / Service total",
+              "legendFormat": "{{service}} / Their spots",
               "datasource": {
                 "type": "prometheus",
                 "uid": "victoriametrics"
@@ -1577,7 +1577,7 @@
               {
                 "matcher": {
                   "id": "byRegexp",
-                  "options": ".* / Holy total"
+                  "options": ".* / Our spots"
                 },
                 "properties": [
                   {
@@ -1592,7 +1592,7 @@
               {
                 "matcher": {
                   "id": "byRegexp",
-                  "options": ".* / Service total"
+                  "options": ".* / Their spots"
                 },
                 "properties": [
                   {
