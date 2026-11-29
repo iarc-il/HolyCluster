@@ -147,11 +147,26 @@ def client_type(message):
     return value if isinstance(value, str) and value in {"mobile", "desktop"} else "invalid"
 
 
+BROWSER_TYPES = {
+    "chrome",
+    "edge",
+    "firefox",
+    "safari",
+    "opera",
+    "samsung",
+    "brave",
+    "vivaldi",
+    "yandex",
+    "bot",
+    "other",
+}
+
+
 def browser_type(message):
     if "browser_type" not in message:
         return "not_reported"
     value = message["browser_type"]
-    return value if isinstance(value, str) and value in {"chrome", "edge", "firefox", "safari", "other"} else "invalid"
+    return value if isinstance(value, str) and value in BROWSER_TYPES else "invalid"
 
 
 def client_version_pair(message):

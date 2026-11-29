@@ -146,6 +146,25 @@ class ClientVersionMetricsTest(unittest.TestCase):
             self.assertEqual(value(self.client, REPORTS, **new), new_reports + 1)
         self.assertEqual(value(self.client, ACTIVE, **new), 0)
 
+    def test_browser_families(self):
+        for family in ("opera", "samsung", "brave", "vivaldi", "yandex", "bot"):
+            with self.subTest(family=family):
+                labels = {
+                    "ui_version": "v4.0.0",
+                    "catserver_version": "none",
+                    "client_type": "desktop",
+                    "browser_type": family,
+                }
+                with self.client.websocket_connect("/ws") as socket:
+                    self.subscribe(
+                        socket,
+                        ui_version="v4.0.0",
+                        catserver_version=None,
+                        client_type="desktop",
+                        browser_type=family,
+                    )
+                    self.assertEqual(value(self.client, ACTIVE, **labels), 1)
+
     def test_invalid_requests_do_not_report(self):
         before = sum(s.value for s in metrics.CLIENT_VERSION_REPORTS.collect()[0].samples if s.name == REPORTS)
         with self.client.websocket_connect("/ws") as socket:
