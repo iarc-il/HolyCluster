@@ -110,174 +110,15 @@
       "type": "row"
     },
     {
-      "id": 2,
-      "title": "Feed health by service",
-      "type": "state-timeline",
-      "description": "Gaps mean missing telemetry, not a healthy feed.",
-      "gridPos": {
-        "h": 8,
-        "w": 16,
-        "x": 0,
-        "y": 1
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "max by (service) (holycluster_coverage_feed_up{service=~\"${service:regex}\"})",
-          "legendFormat": "{{service}}",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": false,
-          "range": true,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "min": 0,
-          "noValue": "Unknown",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Down",
-                  "color": "red"
-                },
-                "1": {
-                  "text": "Up",
-                  "color": "green"
-                }
-              }
-            },
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "text": "Unknown",
-                  "color": "gray"
-                }
-              }
-            }
-          ]
-        },
-        "overrides": []
-      },
-      "options": {
-        "showValue": "never",
-        "rowHeight": 0.8,
-        "mergeValues": true,
-        "spanNulls": false,
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      }
-    },
-    {
-      "id": 3,
-      "title": "Feed freshness \u2014 age since last observation",
-      "type": "stat",
-      "description": "Seconds since the last successful feed operation. Zero or absent timestamps are unknown. Yellow after 5 minutes, red after 15 minutes.",
-      "gridPos": {
-        "h": 8,
-        "w": 8,
-        "x": 16,
-        "y": 1
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "clamp_min(time() - (max by (service) (holycluster_coverage_feed_last_success_timestamp_seconds{service=~\"${service:regex}\"}) > 0), 0)",
-          "legendFormat": "{{service}} / Last feed success",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "min": 0,
-          "noValue": "Unknown",
-          "color": {
-            "mode": "thresholds"
-          },
-          "mappings": [
-            {
-              "type": "special",
-              "options": {
-                "match": "null",
-                "result": {
-                  "text": "Unknown",
-                  "color": "gray"
-                }
-              }
-            }
-          ],
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 300
-              },
-              {
-                "color": "red",
-                "value": 900
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
-      }
-    },
-    {
       "id": 4,
       "title": "Selected-range coverage by service",
       "type": "table",
       "description": "Finalized eligible comparisons in the selected range. We have: share of the service's spots that HolyCluster also had (red below 70%, green from 85%). They have: share of our spots that the service also had. Comparable: share of observed samples where the pair could be compared, not wall-clock uptime. Unknown means missing data or a zero denominator.",
       "gridPos": {
-        "h": 9,
+        "h": 8,
         "w": 24,
         "x": 0,
-        "y": 9
+        "y": 1
       },
       "datasource": {
         "type": "prometheus",
@@ -563,7 +404,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 18
+        "y": 9
       },
       "id": 17,
       "panels": [],
@@ -579,7 +420,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 19
+        "y": 10
       },
       "datasource": {
         "type": "prometheus",
@@ -728,7 +569,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 19
+        "y": 10
       },
       "datasource": {
         "type": "prometheus",
@@ -1057,7 +898,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 27
+        "y": 18
       },
       "datasource": {
         "type": "prometheus",
@@ -1145,7 +986,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 35
+        "y": 26
       },
       "id": 18,
       "panels": [],
@@ -1161,7 +1002,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 36
+        "y": 27
       },
       "datasource": {
         "type": "prometheus",
@@ -1279,7 +1120,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 44
+        "y": 35
       },
       "id": 19,
       "panels": [],
@@ -1295,7 +1136,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 45
+        "y": 36
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -1337,7 +1178,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 45
+        "y": 36
       },
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -1376,10 +1217,169 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 45
       },
       "id": 13,
       "panels": [
+        {
+          "id": 2,
+          "title": "Feed health by service",
+          "type": "state-timeline",
+          "description": "Gaps mean missing telemetry, not a healthy feed.",
+          "gridPos": {
+            "h": 8,
+            "w": 16,
+            "x": 0,
+            "y": 46
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max by (service) (holycluster_coverage_feed_up{service=~\"${service:regex}\"})",
+              "legendFormat": "{{service}}",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "instant": false,
+              "range": true,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "min": 0,
+              "noValue": "Unknown",
+              "color": {
+                "mode": "palette-classic"
+              },
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "Down",
+                      "color": "red"
+                    },
+                    "1": {
+                      "text": "Up",
+                      "color": "green"
+                    }
+                  }
+                },
+                {
+                  "type": "special",
+                  "options": {
+                    "match": "null",
+                    "result": {
+                      "text": "Unknown",
+                      "color": "gray"
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "options": {
+            "showValue": "never",
+            "rowHeight": 0.8,
+            "mergeValues": true,
+            "spanNulls": false,
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            }
+          }
+        },
+        {
+          "id": 3,
+          "title": "Feed freshness \u2014 age since last observation",
+          "type": "stat",
+          "description": "Seconds since the last successful feed operation. Zero or absent timestamps are unknown. Yellow after 5 minutes, red after 15 minutes.",
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 46
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "clamp_min(time() - (max by (service) (holycluster_coverage_feed_last_success_timestamp_seconds{service=~\"${service:regex}\"}) > 0), 0)",
+              "legendFormat": "{{service}} / Last feed success",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "victoriametrics"
+              },
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "s",
+              "min": 0,
+              "noValue": "Unknown",
+              "color": {
+                "mode": "thresholds"
+              },
+              "mappings": [
+                {
+                  "type": "special",
+                  "options": {
+                    "match": "null",
+                    "result": {
+                      "text": "Unknown",
+                      "color": "gray"
+                    }
+                  }
+                }
+              ],
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "yellow",
+                    "value": 300
+                  },
+                  {
+                    "color": "red",
+                    "value": 900
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "values": false,
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": ""
+            },
+            "orientation": "horizontal",
+            "colorMode": "value",
+            "graphMode": "none",
+            "displayMode": "basic"
+          }
+        },
         {
           "id": 9,
           "title": "Matched, our and their spot rates",
@@ -1389,7 +1389,7 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 55
+            "y": 54
           },
           "datasource": {
             "type": "prometheus",
@@ -1537,7 +1537,7 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 55
+            "y": 54
           },
           "datasource": {
             "type": "prometheus",
@@ -1615,7 +1615,7 @@
             "h": 7,
             "w": 12,
             "x": 0,
-            "y": 63
+            "y": 62
           },
           "datasource": {
             "type": "prometheus",
@@ -1693,7 +1693,7 @@
             "h": 7,
             "w": 12,
             "x": 12,
-            "y": 63
+            "y": 62
           },
           "datasource": {
             "type": "prometheus",
