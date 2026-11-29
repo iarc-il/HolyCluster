@@ -378,8 +378,8 @@
     },
     {
       "type": "timeseries",
-      "title": "History request rate",
-      "description": "",
+      "title": "History requests per hour",
+      "description": "Spot and propagation history requests per hour.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -387,7 +387,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (feature) (rate(holycluster_api_feature_requests_total{feature=~\"spot_history|propagation_history\"}[$__rate_interval]))",
+          "expr": "sum by (feature) (increase(holycluster_api_feature_requests_total{feature=~\"spot_history|propagation_history\"}[$__interval]))",
           "legendFormat": "{{feature}}",
           "datasource": {
             "type": "prometheus",
@@ -400,13 +400,25 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "short",
           "min": 0,
           "noValue": "No data",
           "color": {
             "mode": "palette-classic"
           },
-          "mappings": []
+          "mappings": [],
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
       },
@@ -421,7 +433,7 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "lastNotNull"
+            "sum"
           ]
         },
         "tooltip": {
@@ -429,12 +441,13 @@
           "sort": "desc"
         }
       },
-      "id": 111
+      "id": 111,
+      "interval": "1h"
     },
     {
       "type": "timeseries",
-      "title": "History returned records",
-      "description": "Returned records or samples per second, not requests.",
+      "title": "History records returned per hour",
+      "description": "Returned records or samples per hour, not requests.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -442,7 +455,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (kind) (rate(holycluster_api_history_records_total[$__rate_interval]))",
+          "expr": "sum by (kind) (increase(holycluster_api_history_records_total[$__interval]))",
           "legendFormat": "{{kind}}",
           "datasource": {
             "type": "prometheus",
@@ -455,13 +468,25 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ops",
+          "unit": "short",
           "min": 0,
           "noValue": "No data",
           "color": {
             "mode": "palette-classic"
           },
-          "mappings": []
+          "mappings": [],
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
       },
@@ -476,7 +501,7 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "lastNotNull"
+            "sum"
           ]
         },
         "tooltip": {
@@ -484,7 +509,8 @@
           "sort": "desc"
         }
       },
-      "id": 112
+      "id": 112,
+      "interval": "1h"
     }
   ]
 }

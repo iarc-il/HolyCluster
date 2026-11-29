@@ -1317,8 +1317,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Spot submission request rate",
-      "description": "Submission requests received per second, including requests that later fail. This is not a count of confirmed spots.",
+      "title": "Spot submissions per day",
+      "description": "Submission requests received per day, including requests that later fail. This is not a count of confirmed spots.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -1326,7 +1326,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(holycluster_api_feature_requests_total{feature=\"submit_spot\"}[$__rate_interval]))",
+          "expr": "sum(increase(holycluster_api_feature_requests_total{feature=\"submit_spot\"}[$__interval]))",
           "legendFormat": "Spot submission requests",
           "datasource": {
             "type": "prometheus",
@@ -1339,13 +1339,25 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "short",
           "min": 0,
           "noValue": "No data",
           "color": {
             "mode": "palette-classic"
           },
-          "mappings": []
+          "mappings": [],
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
       },
@@ -1360,7 +1372,7 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "lastNotNull"
+            "sum"
           ]
         },
         "tooltip": {
@@ -1368,7 +1380,8 @@
           "sort": "desc"
         }
       },
-      "id": 19
+      "id": 19,
+      "interval": "1d"
     }
   ]
 }

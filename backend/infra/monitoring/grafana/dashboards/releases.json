@@ -598,8 +598,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Release checks / download requests",
-      "description": "Dispatched requests, not completed downloads.",
+      "title": "Release checks and downloads per day",
+      "description": "Dispatched requests per day, not completed downloads.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -607,7 +607,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (feature) (rate(holycluster_api_feature_requests_total{feature=~\"release_check|release_download\"}[$__rate_interval]))",
+          "expr": "sum by (feature) (increase(holycluster_api_feature_requests_total{feature=~\"release_check|release_download\"}[$__interval]))",
           "legendFormat": "{{feature}}",
           "datasource": {
             "type": "prometheus",
@@ -620,13 +620,25 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "short",
           "min": 0,
           "noValue": "No data",
           "color": {
             "mode": "palette-classic"
           },
-          "mappings": []
+          "mappings": [],
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
       },
@@ -641,7 +653,7 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "lastNotNull"
+            "sum"
           ]
         },
         "tooltip": {
@@ -649,12 +661,13 @@
           "sort": "desc"
         }
       },
-      "id": 18
+      "id": 18,
+      "interval": "1d"
     },
     {
       "type": "timeseries",
-      "title": "UI refresh outcome rate",
-      "description": "Best-effort coordinator events per second. Stages do not necessarily have one-to-one delivery.",
+      "title": "UI refresh outcomes per day",
+      "description": "Best-effort coordinator events per day. Stages do not necessarily have one-to-one delivery.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -662,7 +675,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (event) (rate(holycluster_api_ui_refresh_events_total{event=~\"detected|manual_reload|auto_reload|loaded_target\"}[$__rate_interval]))",
+          "expr": "sum by (event) (increase(holycluster_api_ui_refresh_events_total{event=~\"detected|manual_reload|auto_reload|loaded_target\"}[$__interval]))",
           "legendFormat": "{{event}}",
           "datasource": {
             "type": "prometheus",
@@ -675,13 +688,25 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ops",
+          "unit": "short",
           "min": 0,
           "noValue": "No data",
           "color": {
             "mode": "palette-classic"
           },
-          "mappings": []
+          "mappings": [],
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
       },
@@ -696,7 +721,7 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "lastNotNull"
+            "sum"
           ]
         },
         "tooltip": {
@@ -704,12 +729,13 @@
           "sort": "desc"
         }
       },
-      "id": 20
+      "id": 20,
+      "interval": "1d"
     },
     {
       "type": "timeseries",
-      "title": "UI refresh blockers and mismatches",
-      "description": "Blocked evaluations by blocker and automatic navigation attempts that loaded the old entry.",
+      "title": "UI refresh blockers and mismatches per day",
+      "description": "Blocked evaluations by blocker and automatic navigation attempts that loaded the old entry, per day.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -717,7 +743,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (event, blocker) (rate(holycluster_api_ui_refresh_events_total{event=~\"blocked|target_mismatch\"}[$__rate_interval]))",
+          "expr": "sum by (event, blocker) (increase(holycluster_api_ui_refresh_events_total{event=~\"blocked|target_mismatch\"}[$__interval]))",
           "legendFormat": "{{event}} \u00b7 {{blocker}}",
           "datasource": {
             "type": "prometheus",
@@ -730,13 +756,25 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "ops",
+          "unit": "short",
           "min": 0,
           "noValue": "No data",
           "color": {
             "mode": "palette-classic"
           },
-          "mappings": []
+          "mappings": [],
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "barAlignment": 0,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
         },
         "overrides": []
       },
@@ -751,7 +789,7 @@
           "displayMode": "table",
           "placement": "bottom",
           "calcs": [
-            "lastNotNull"
+            "sum"
           ]
         },
         "tooltip": {
@@ -759,7 +797,8 @@
           "sort": "desc"
         }
       },
-      "id": 21
+      "id": 21,
+      "interval": "1d"
     }
   ]
 }
