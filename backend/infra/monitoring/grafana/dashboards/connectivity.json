@@ -46,88 +46,6 @@
         "x": 0,
         "y": 0
       },
-      "id": 14,
-      "panels": [],
-      "title": "Current state",
-      "type": "row"
-    },
-    {
-      "type": "stat",
-      "title": "API scrape health",
-      "description": "Healthy means all API instances can be scraped. This is not an external reachability probe.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "min(up{job=\"api\"})",
-          "legendFormat": "API scrape health",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "instant": true,
-          "range": false,
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "min": 0,
-          "noValue": "No data",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Scrape failed",
-                  "color": "red"
-                },
-                "1": {
-                  "text": "Healthy",
-                  "color": "green"
-                }
-              }
-            }
-          ]
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 24,
-        "x": 0,
-        "y": 1
-      },
-      "options": {
-        "reduceOptions": {
-          "values": false,
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": ""
-        },
-        "orientation": "horizontal",
-        "colorMode": "value",
-        "graphMode": "none",
-        "displayMode": "basic"
-      },
-      "id": 2
-    },
-    {
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 6
-      },
       "id": 15,
       "panels": [],
       "title": "Spot delivery",
@@ -171,7 +89,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 7
+        "y": 1
       },
       "options": {
         "legend": {
@@ -250,7 +168,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 7
+        "y": 1
       },
       "options": {
         "legend": {
@@ -305,7 +223,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 15
+        "y": 9
       },
       "options": {
         "legend": {
@@ -328,7 +246,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 23
+        "y": 17
       },
       "id": 16,
       "panels": [],
@@ -373,7 +291,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 18
       },
       "options": {
         "legend": {
@@ -428,7 +346,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 24
+        "y": 18
       },
       "options": {
         "legend": {
@@ -454,7 +372,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 32
+        "y": 26
       },
       "id": 113
     },
@@ -496,7 +414,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 33
+        "y": 27
       },
       "options": {
         "legend": {
@@ -551,7 +469,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 33
+        "y": 27
       },
       "options": {
         "legend": {
