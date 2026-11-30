@@ -1,5 +1,5 @@
 import { draw_map, draw_zone_labels } from "./draw_map.js";
-import { draw_spots } from "./draw_spots.js";
+import { draw_spots, is_animated_spot } from "./draw_spots.js";
 import { draw_voacap } from "./draw_voacap.js";
 import { draw_shadow_map } from "./hit_detection.js";
 import { profile_map } from "./map_profile.js";
@@ -81,6 +81,39 @@ export function draw_shadow_layer(dims, projection, render_state_ref, canvas_ref
         });
     });
     canvas_refs.shadow_render_state_ref.current = next_state;
+}
+
+// The alerted spots live on their own canvas above the spots canvas, so the
+// animation only has to redraw them.
+export function draw_alert_layer(dims, projection, render_state_ref, canvas_refs, profile_label) {
+    const alert_canvas = canvas_refs.alert_canvas_ref.current;
+    if (!alert_canvas) return;
+    const rs = render_state_ref.current;
+    const ctx = alert_canvas.getContext("2d");
+    ctx.clearRect(0, 0, alert_canvas.width, alert_canvas.height);
+    if (!rs.spots.some(is_animated_spot)) return;
+    with_dpr(ctx, () => {
+        profile_map(profile_label, () => {
+            draw_spots(
+                ctx,
+                rs.spots,
+                rs.colors,
+                rs.hovered_spot,
+                rs.pinned_spot,
+                rs.hovered_band,
+                rs.current_freq_spots,
+                dims,
+                canvas_refs.dash_offset_ref.current,
+                projection,
+                rs.map_controls.is_globe,
+                rs.home_location,
+                rs.rotator_azimuth,
+                rs.rotator_target_azimuth,
+                canvas_refs.missing_flash_phase_ref.current,
+                "alert",
+            );
+        });
+    });
 }
 
 export function do_redraw(
@@ -196,6 +229,7 @@ export function do_redraw(
                         render_state_ref.current.rotator_azimuth,
                         render_state_ref.current.rotator_target_azimuth,
                         canvas_refs.missing_flash_phase_ref.current,
+                        "base",
                     );
                 });
                 profile_map(fast ? "draw_zone_labels.fast" : "draw_zone_labels", () => {
@@ -220,6 +254,8 @@ export function do_redraw(
                 });
             });
         }
+
+        draw_alert_layer(dims, projection, render_state_ref, canvas_refs, "draw_spots.alert");
 
         const voacap_canvas = canvas_refs.voacap_canvas_ref.current;
         if (voacap_canvas) {

@@ -215,6 +215,12 @@ function draw_rotator_azimuth(context, dims, azimuth, color, line_width) {
     context.restore();
 }
 
+export function is_animated_spot(spot) {
+    return Boolean(spot.is_alerted || spot.missingNeeded?.is_needed);
+}
+
+// layer "all" draws everything, "base" everything except the animated (alerted)
+// spots, "alert" only the animated spots on top of a transparent canvas.
 export function draw_spots(
     context,
     spots,
@@ -231,6 +237,7 @@ export function draw_spots(
     rotator_azimuth,
     rotator_target_azimuth,
     missing_flash_phase = 0,
+    layer = "all",
 ) {
     const path_generator = d3.geoPath().projection(projection).context(context);
     const is_visible = is_globe ? make_visibility_check(projection) : () => true;
@@ -241,8 +248,17 @@ export function draw_spots(
     context.arc(dims.center_x, dims.center_y, dims.radius, 0, 2 * Math.PI);
     context.clip();
 
+    const is_alert_layer = layer === "alert";
     const bold_spots = [];
     for (const spot of spots) {
+        const is_animated = is_animated_spot(spot);
+        if (is_alert_layer ? !is_animated : layer === "base" && is_animated) {
+            // Still the bold candidate for the azimuth line, but drawn by the other layer.
+            if (!is_alert_layer && (hovered_spot.id === spot.id || pinned_spot === spot.id)) {
+                bold_spots.push(spot);
+            }
+            continue;
+        }
         const is_band_highlighted = hovered_band != null && spot.band === hovered_band;
         const is_freq_highlighted = current_freq_spots.includes(spot.id);
         if (hovered_spot.id === spot.id || pinned_spot === spot.id) {
@@ -266,48 +282,56 @@ export function draw_spots(
 
     // Draw azimuth line before the bold spot so it appears under it
     let azimuth_spot;
-    if (pinned_spot) {
-        for (const spot of bold_spots) {
-            if (spot.id === pinned_spot) {
-                azimuth_spot = spot;
-                break;
+    if (!is_alert_layer) {
+        if (pinned_spot) {
+            for (const spot of bold_spots) {
+                if (spot.id === pinned_spot) {
+                    azimuth_spot = spot;
+                    break;
+                }
             }
+        } else {
+            azimuth_spot = bold_spots[bold_spots.length - 1];
         }
-    } else {
-        azimuth_spot = bold_spots[bold_spots.length - 1];
-    }
 
-    if (azimuth_spot && !is_globe && hovered_spot.source !== "table") {
-        const [center_lon, center_lat] = projection.rotate().map(x => -x);
-        const azimuth = calculate_geographic_azimuth(
-            center_lat,
-            center_lon,
-            azimuth_spot.dx_loc[1],
-            azimuth_spot.dx_loc[0],
-        );
+        if (azimuth_spot && !is_globe && hovered_spot.source !== "table") {
+            const [center_lon, center_lat] = projection.rotate().map(x => -x);
+            const azimuth = calculate_geographic_azimuth(
+                center_lat,
+                center_lon,
+                azimuth_spot.dx_loc[1],
+                azimuth_spot.dx_loc[0],
+            );
 
-        const angle = (90 - azimuth) * (Math.PI / 180);
-        const x = dims.center_x + dims.radius * Math.cos(angle);
-        const y = dims.center_y - dims.radius * Math.sin(angle);
+            const angle = (90 - azimuth) * (Math.PI / 180);
+            const x = dims.center_x + dims.radius * Math.cos(angle);
+            const y = dims.center_y - dims.radius * Math.sin(angle);
 
-        context.beginPath();
-        context.moveTo(dims.center_x, dims.center_y);
-        context.lineTo(x, y);
-        context.strokeStyle = colors.map.azimuth_line;
-        context.lineWidth = 1;
-        context.setLineDash([5, 5]);
-        context.stroke();
-        context.setLineDash([]);
+            context.beginPath();
+            context.moveTo(dims.center_x, dims.center_y);
+            context.lineTo(x, y);
+            context.strokeStyle = colors.map.azimuth_line;
+            context.lineWidth = 1;
+            context.setLineDash([5, 5]);
+            context.stroke();
+            context.setLineDash([]);
+        }
     }
 
     // Bold spot drawn last (on top)
     for (const spot of bold_spots) {
+        if (layer === "base" && is_animated_spot(spot)) continue;
         draw_spot(context, spot, colors, dash_offset, missing_flash_phase, {
             is_bold: true,
             path_generator,
             projection,
             is_visible,
         });
+    }
+
+    if (is_alert_layer) {
+        context.restore();
+        return;
     }
 
     if (!is_globe && is_centered_on_location(projection, home_location)) {

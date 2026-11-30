@@ -6,6 +6,7 @@ export function useCanvasLayers(dims) {
     const map_canvas_ref = useRef(null);
     const voacap_canvas_ref = useRef(null);
     const spots_canvas_ref = useRef(null);
+    const alert_canvas_ref = useRef(null);
     const shadow_canvas_ref = useRef(null);
     const map_cache_canvas_ref = useRef(null);
     const dash_offset_ref = useRef(0);
@@ -41,6 +42,7 @@ export function useCanvasLayers(dims) {
         map_canvas_ref,
         voacap_canvas_ref,
         spots_canvas_ref,
+        alert_canvas_ref,
         shadow_canvas_ref,
         map_cache_canvas_ref,
         dash_offset_ref,
@@ -52,6 +54,7 @@ export function useCanvasLayers(dims) {
         map_canvas_ref,
         voacap_canvas_ref,
         spots_canvas_ref,
+        alert_canvas_ref,
         shadow_canvas_ref,
         map_cache_canvas_ref,
         dash_offset_ref,

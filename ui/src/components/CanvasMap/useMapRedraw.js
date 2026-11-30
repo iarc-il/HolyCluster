@@ -1,10 +1,12 @@
 import { useEffect } from "react";
 
 import { get_missing_alert_flash_phase } from "@/utils.js";
-import { draw_zone_labels } from "./draw_map.js";
-import { draw_spots } from "./draw_spots.js";
-import { profile_map } from "./map_profile.js";
-import { do_redraw, with_dpr } from "./render_helpers.js";
+import { is_animated_spot } from "./draw_spots.js";
+import { do_redraw, draw_alert_layer } from "./render_helpers.js";
+
+// The dash offset moves 1 px per frame at about 30 fps, as fast as 0.5 px at 60 fps.
+const ANIMATION_FRAME_MS = 30;
+const DASH_STEP = 1;
 
 export function useMapRedraw({
     dims,
@@ -114,67 +116,34 @@ export function useMapRedraw({
     useEffect(() => {
         if (!dims) return;
 
-        function animate() {
+        let last_frame_ms = 0;
+
+        function animate(frame_ms) {
             animation_id_ref.current = requestAnimationFrame(animate);
 
             if (gesture_active_ref.current) return;
+            if (frame_ms - last_frame_ms < ANIMATION_FRAME_MS) return;
 
             const rs = render_state_ref.current;
-            if (!rs.spots.some(s => s.is_alerted || s.missingNeeded?.is_needed)) return;
+            if (!rs.spots.some(is_animated_spot)) return;
+            last_frame_ms = frame_ms;
 
             const dash_offset_ref = canvas_refs.dash_offset_ref;
-            dash_offset_ref.current -= 0.5;
+            dash_offset_ref.current -= DASH_STEP;
             if (dash_offset_ref.current < -20) {
                 dash_offset_ref.current = 0;
             }
-            const missing_flash_phase_ref = canvas_refs.missing_flash_phase_ref;
-            missing_flash_phase_ref.current = get_missing_alert_flash_phase();
+            canvas_refs.missing_flash_phase_ref.current = get_missing_alert_flash_phase();
 
-            const spots_canvas = canvas_refs.spots_canvas_ref.current;
             const projection = projection_ref.current;
-            if (!spots_canvas || !projection) return;
-            const ctx = spots_canvas.getContext("2d");
-            ctx.clearRect(0, 0, spots_canvas.width, spots_canvas.height);
-            with_dpr(ctx, () => {
-                profile_map("draw_spots.animation", () => {
-                    draw_spots(
-                        ctx,
-                        rs.spots,
-                        rs.colors,
-                        rs.hovered_spot,
-                        rs.pinned_spot,
-                        rs.hovered_band,
-                        rs.current_freq_spots,
-                        dims,
-                        dash_offset_ref.current,
-                        projection,
-                        rs.map_controls.is_globe,
-                        rs.home_location,
-                        rs.rotator_azimuth,
-                        rs.rotator_target_azimuth,
-                        missing_flash_phase_ref.current,
-                    );
-                });
-                profile_map("draw_zone_labels.animation", () => {
-                    draw_zone_labels(
-                        ctx,
-                        dims,
-                        projection,
-                        rs.map_controls.is_globe,
-                        rs.map_controls.show_cq_zones,
-                        rs.map_controls.show_itu_zones,
-                        rs.map_controls.show_dxcc_labels,
-                        rs.map_controls.show_us_states,
-                        rs.map_controls.show_can_states,
-                        rs.map_controls.show_maidenhead_grid,
-                        rs.hovered_zone,
-                        rs.hovered_dxcc,
-                        rs.callsign_filters,
-                        rs.overlay_highlights,
-                        rs.colors.map,
-                    );
-                });
-            });
+            if (!projection) return;
+            draw_alert_layer(
+                dims,
+                projection,
+                render_state_ref,
+                canvas_refs,
+                "draw_spots.animation",
+            );
         }
 
         animation_id_ref.current = requestAnimationFrame(animate);
