@@ -4,9 +4,9 @@ import { get_missing_alert_flash_phase } from "@/utils.js";
 import { is_animated_spot } from "./draw_spots.js";
 import { do_redraw, draw_alert_layer } from "./render_helpers.js";
 
-// The dash offset moves 1 px per frame at about 30 fps, as fast as 0.5 px at 60 fps.
 const ANIMATION_FRAME_MS = 30;
-const DASH_STEP = 1;
+const DASH_PERIOD = 20;
+const DASH_PX_PER_MS = 0.03;
 
 export function useMapRedraw({
     dims,
@@ -128,11 +128,7 @@ export function useMapRedraw({
             if (!rs.spots.some(is_animated_spot)) return;
             last_frame_ms = frame_ms;
 
-            const dash_offset_ref = canvas_refs.dash_offset_ref;
-            dash_offset_ref.current -= DASH_STEP;
-            if (dash_offset_ref.current < -20) {
-                dash_offset_ref.current = 0;
-            }
+            canvas_refs.dash_offset_ref.current = -((frame_ms * DASH_PX_PER_MS) % DASH_PERIOD);
             canvas_refs.missing_flash_phase_ref.current = get_missing_alert_flash_phase();
 
             const projection = projection_ref.current;
