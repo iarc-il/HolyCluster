@@ -197,12 +197,6 @@ async def telnet_and_collect(
 
                     metrics.source_last_spot.labels(source).set_to_current_time()
 
-                    # W3LPL is a spammer and J9AQ is a pirate
-                    if spot["spotter_callsign"].upper() in ["W3LPL", "J9AQ"]:
-                        metrics.spots.labels(source, "ingest", "banned").inc()
-                        logger.debug(f"Skipping banned spot: {spot}")
-                        continue
-
                     cluster = f"{host}:{port}"
                     spot["cluster"] = cluster
                     spot_data = json.dumps(spot)

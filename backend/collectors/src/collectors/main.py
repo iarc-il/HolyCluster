@@ -53,6 +53,8 @@ STREAM_API = "stream-api"
 COVERAGE_PIPELINE_STREAM = "coverage-holy-pipeline"
 COVERAGE_PIPELINE_MAXLEN = 100_000
 COVERAGE_PIPELINE_TIMEOUT = 0.5
+# W3LPL is a spammer and J9AQ is a pirate
+BANNED_SPOTTERS = frozenset({"W3LPL", "J9AQ"})
 PERSIST_ATTEMPTS = 3
 RAW_DATABASE_CONNECTION_ERRORS = (
     ConnectionError,
@@ -288,6 +290,10 @@ async def process_spots(input_queue: asyncio.Queue, qrz_manager: QrzSessionManag
             source, spot = envelope.source, envelope.spot
             result = "enrich_error"
             try:
+                if str(spot.get("spotter_callsign") or "").upper() in BANNED_SPOTTERS:
+                    result = "banned"
+                    logger.debug(f"Dropping spot from banned spotter: {spot}")
+                    continue
                 try:
                     with metrics.processing.labels(source, "enrich").time():
                         enriched_spot = await enrich_spot(

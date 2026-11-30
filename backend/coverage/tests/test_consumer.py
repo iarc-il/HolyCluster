@@ -103,6 +103,31 @@ class ConsumerTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(await self.redis.xlen("coverage-holy-pipeline"), 0)
 
+    async def test_banned_spotter_is_attributed_as_seen_by_the_pipeline(self):
+        for source in ("holy", "dxsummit"):
+            await self.matcher.health(source, True, 0)
+            await self.matcher.health(source, True, 60)
+        await self.matcher.observe("dxsummit", {**SPOT, "spotter_callsign": "W3LPL"}, 60)
+        consumer = PipelineConsumer(self.redis, self.matcher, clock=lambda: 61)
+        await consumer.prepare()
+        await self.redis.xadd(
+            "coverage-holy-pipeline", {**SPOT, "spotter_callsign": "W3LPL", "result": "banned"}, id="61000-0"
+        )
+        records = await self.redis.xreadgroup(consumer.group, consumer.consumer, {"coverage-holy-pipeline": ">"})
+        await consumer.process(records)
+        await self.matcher.finalize(120)
+        for cause, expected in (("banned", 1), ("not_observed", 0)):
+            self.assertEqual(
+                self.registry.get_sample_value(
+                    "holycluster_coverage_service_only_causes_total",
+                    {"service": "dxsummit", "cause": cause},
+                ),
+                expected,
+            )
+        self.assertEqual(
+            self.registry.get_sample_value("holycluster_coverage_parse_errors_total", {"service": "holy"}), 0
+        )
+
     async def test_pending_recovery_after_processing_before_ack(self):
         event_id = await self.redis.xadd("coverage-holy", SPOT, id="60000-0")
         records = await self.redis.xreadgroup(self.consumer.group, "old-process", {"coverage-holy": ">"})

@@ -386,6 +386,66 @@ class MetricsTest(IsolatedAsyncioTestCase):
         for private in ("private-host", '"7300"', "W1PRIVATE", "K1SECRET", 'source="telnet"'):
             self.assertNotIn(private, exposition)
 
+    async def test_banned_telnet_spotter_is_dropped_by_the_pipeline_and_reported_to_coverage(self):
+        queue = asyncio.Queue()
+        incoming = asyncio.Queue()
+        reading = asyncio.Event()
+        reader, writer = MagicMock(), MagicMock()
+        writer.drain = AsyncMock()
+        writer.wait_closed = AsyncMock()
+        valkey = AsyncMock()
+        valkey.set.return_value = True
+
+        async def read(*args):
+            reading.set()
+            return await incoming.get()
+
+        reader.read = read
+        with (
+            patch.object(telnet, "metrics", self.metrics),
+            patch.object(telnet, "open_task_log_file", return_value=MagicMock()),
+            patch.object(telnet, "get_valkey_client", return_value=valkey),
+            patch.object(telnet.asyncio, "open_connection", AsyncMock(return_value=(reader, writer))),
+        ):
+            task = asyncio.create_task(telnet.telnet_and_collect("host", 7300, "", "/tmp", queue, source="DXUSA"))
+            try:
+                await asyncio.wait_for(reading.wait(), 1)
+                reading.clear()
+                await incoming.put(b"DX de W3LPL:      14074.0  K1ABC       CQ 2010Z\n")
+                await asyncio.wait_for(reading.wait(), 1)
+            finally:
+                task.cancel()
+                await task
+        self.assertEqual(queue.qsize(), 1)
+
+        with (
+            patch.object(main, "metrics", self.metrics),
+            patch.object(main, "get_valkey_client", return_value=valkey),
+            patch.object(main, "create_async_engine", return_value=AsyncMock()),
+            patch.object(main, "enrich_spot", AsyncMock()) as enrich,
+            patch.object(main, "persist_spot", AsyncMock()) as persist,
+        ):
+            task = asyncio.create_task(main.process_spots(queue, MagicMock()))
+            await asyncio.wait_for(queue.join(), 1)
+            task.cancel()
+            await task
+        enrich.assert_not_awaited()
+        persist.assert_not_awaited()
+        valkey.xadd.assert_awaited_once_with(
+            main.COVERAGE_PIPELINE_STREAM,
+            {
+                "time": "2010Z",
+                "dx_callsign": "K1ABC",
+                "frequency": 14074.0,
+                "spotter_callsign": "W3LPL",
+                "result": "banned",
+            },
+            maxlen=main.COVERAGE_PIPELINE_MAXLEN,
+            approximate=False,
+        )
+        self.assertEqual(self.value("spots_total", source="DXUSA", stage="ingest", result="queued"), 1)
+        self.assertEqual(self.value("spots_total", source="DXUSA", stage="pipeline", result="banned"), 1)
+
     async def test_configured_sources_are_registered_before_connections_start(self):
         servers = [
             {"name": name, "hostname": "private-host", "port": "7300", "ssid": str(ssid)}

@@ -12,6 +12,7 @@ PIPELINE_RESULTS = (
     "enrich_error",
     "south_pole",
     "persist_error",
+    "banned",
 )
 SERVICE_ONLY_CAUSES = (
     *PIPELINE_RESULTS[1:],
