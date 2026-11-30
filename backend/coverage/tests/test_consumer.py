@@ -101,6 +101,7 @@ class ConsumerTests(unittest.IsolatedAsyncioTestCase):
             ),
             1,
         )
+        self.assertEqual([sample["cause"] for sample in self.matcher.sink.samples.values()], ["invalid_band"])
         self.assertEqual(await self.redis.xlen("coverage-holy-pipeline"), 0)
 
     async def test_banned_spotter_is_attributed_as_seen_by_the_pipeline(self):
@@ -240,6 +241,7 @@ class ConsumerTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(len(sink.samples), 1)
         self.assertEqual(next(iter(sink.samples.values()))["spot"]["dx_callsign"], "4X2AA")
+        self.assertIsNone(next(iter(sink.samples.values()))["cause"])
 
     async def test_stale_holy_record_is_not_compared(self):
         await self.redis.xadd("coverage-holy", SPOT, id="1-0")

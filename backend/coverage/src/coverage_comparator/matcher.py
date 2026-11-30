@@ -231,6 +231,7 @@ class Matcher:
                     continue
                 result = "matched" if holy and other else "holy_only" if holy else "service_only"
                 increment(state, "outcomes", service, result)
+                cause = None
                 if result == "service_only":
                     cause = service_only_cause(window)
                     increment(state, "service_only_causes", service, cause)
@@ -240,6 +241,7 @@ class Matcher:
                         state["samples"][sample_id] = {
                             "service": service,
                             "result": result,
+                            "cause": cause,
                             "opened": window["opened"],
                             "finalized": now,
                             "spot": window["spot"],

@@ -43,6 +43,9 @@ class MappingTests(unittest.TestCase):
         self.assertEqual(row.comment, "CQ — test")
         self.assertEqual(row.dx_callsign, "4X1AA")
         self.assertEqual(row.spotter_callsign, "W1AW")
+        self.assertIsNone(row.cause)
+        missed = sample_row("missed", {**SAMPLE, "result": "service_only", "cause": "south_pole"})
+        self.assertEqual((missed.direction, missed.cause), ("service_only", "south_pole"))
 
     def test_observation_metadata(self):
         for key, value in (

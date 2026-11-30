@@ -17,7 +17,10 @@ from shared.coverage_samples import insert_coverage_samples, prune_coverage_samp
 from shared.db import SpotCoverageSample
 
 DATABASE_URL = os.environ.get("COVERAGE_TEST_DATABASE_URL")
-MIGRATION = Path(__file__).resolve().parents[2] / "migrations/versions/2b6e9d4c1a70_add_spot_coverage_samples.py"
+MIGRATIONS = [
+    Path(__file__).resolve().parents[2] / "migrations/versions" / name
+    for name in ("2b6e9d4c1a70_add_spot_coverage_samples.py", "b190b6b1efb4_add_spot_coverage_sample_cause.py")
+]
 NOW = datetime(2026, 11, 1, 12, tzinfo=timezone.utc)
 
 
@@ -48,15 +51,19 @@ class SpotCoverageSamplePersistenceTest(unittest.IsolatedAsyncioTestCase):
             await connection.execute(text(f'CREATE SCHEMA "{self.schema}"'))
         self.engine = create_async_engine(DATABASE_URL, connect_args={"server_settings": {"search_path": self.schema}})
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
-        spec = importlib.util.spec_from_file_location("coverage_migration", MIGRATION)
-        self.migration = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.migration)
+        self.migrations = []
+        for index, path in enumerate(MIGRATIONS):
+            spec = importlib.util.spec_from_file_location(f"coverage_migration_{index}", path)
+            migration = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(migration)
+            self.migrations.append(migration)
         async with self.engine.begin() as connection:
             await connection.run_sync(self.upgrade)
 
     def upgrade(self, connection):
         with Operations.context(MigrationContext.configure(connection)):
-            self.migration.upgrade()
+            for migration in self.migrations:
+                migration.upgrade()
 
     async def asyncTearDown(self):
         await self.engine.dispose()
@@ -88,10 +95,17 @@ class SpotCoverageSamplePersistenceTest(unittest.IsolatedAsyncioTestCase):
 
             def downgrade(conn):
                 with Operations.context(MigrationContext.configure(conn)):
-                    self.migration.downgrade()
+                    for migration in reversed(self.migrations):
+                        migration.downgrade()
 
             await connection.run_sync(downgrade)
             self.assertIsNone((await connection.execute(text("SELECT to_regclass('spot_coverage_samples')"))).scalar())
+
+    async def test_service_only_samples_keep_their_cause(self):
+        self.assertEqual(
+            await self.store([sample(direction="service_only", cause="south_pole")], direction="service_only"), 1
+        )
+        self.assertEqual([row.cause for row in await self.rows()], ["south_pole"])
 
     async def test_retry_and_window_identity(self):
         self.assertEqual(await self.store([sample(), sample()]), 1)

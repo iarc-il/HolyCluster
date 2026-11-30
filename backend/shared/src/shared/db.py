@@ -89,6 +89,8 @@ class SpotCoverageSample(SQLModel, table=True):
     frequency: str
     comment: str
     identity_digest: str
+    # Why the pipeline missed a service_only spot. Holy_only samples and older rows have none.
+    cause: Optional[str] = Field(default=None, max_length=32, sa_type=String(32))
 
 
 class HolySpot(SQLModel, table=True):

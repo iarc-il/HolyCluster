@@ -48,6 +48,7 @@ def sample_row(sample_id: str, sample: dict) -> SpotCoverageSample:
             frequency=str(spot["frequency"]),
             comment=str(spot.get("comment", "")),
             identity_digest=hashlib.sha256(sample_id.encode()).hexdigest(),
+            cause=sample.get("cause"),
         )
     )
 
