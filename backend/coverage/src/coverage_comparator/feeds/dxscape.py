@@ -55,7 +55,9 @@ class DXscapeAdapter:
     FOOTER = re.compile(r"^[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} UTC \d{4}$")
     JST_FOOTER = re.compile(r"^[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} JST \d{4}$")
     # DXscape prints the last 8 characters of each frequency. From 1 GHz the leading digit is
-    # lost, and from 10 GHz the two leading digits are appended to the spotter instead.
+    # lost. From 10 GHz either the two leading digits are appended to the spotter, or the
+    # frequency is printed in tens of kHz without its leading digit, e.g. 036895.9 for 10368959.
+    # Only the 10 GHz band keeps a leading zero in that form, so only it can be told apart.
     CUT_FREQUENCY = re.compile(r"\d{6}\.\d")
     SPOTTER_OVERFLOW = re.compile(r"(.*[A-Z])(\d{2})")
     # Narrowband microwave segments in kHz. Whole allocations would also catch typos such as
@@ -128,10 +130,12 @@ class DXscapeAdapter:
         if not cls.CUT_FREQUENCY.fullmatch(column):
             return frequency, spotter
         overflow = cls.SPOTTER_OVERFLOW.fullmatch(spotter)
-        candidates = [(int(overflow[2]), overflow[1])] if overflow else []
-        candidates += [(gigahertz, spotter) for gigahertz in range(1, 10)]
-        for gigahertz, call in candidates:
-            restored = gigahertz * 1_000_000 + frequency
+        candidates = [(int(overflow[2]) * 1_000_000 + frequency, overflow[1])] if overflow else []
+        candidates += [(digit * 1_000_000 + frequency, spotter) for digit in range(1, 10)]
+        if column.startswith("0"):
+            candidates.append(((1_000_000 + frequency) * 10, spotter))
+        for restored, call in candidates:
+            restored = round(restored, 1)
             if any(start <= restored <= end for start, end in cls.MICROWAVE_SEGMENTS):
                 return restored, call
         return frequency, spotter

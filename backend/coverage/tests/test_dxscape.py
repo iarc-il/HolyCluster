@@ -135,18 +135,20 @@ class DXscapeTests(unittest.IsolatedAsyncioTestCase):
     async def test_frequencies_cut_to_the_column_are_restored(self):
         # DXscape prints the last 8 characters of each frequency, as on its live page.
         cases = (
-            ("EW6FS", "2140Z", "296174.0", "EW1H", 1296174.0, "EW1H"),
-            ("DA125RH", "2141Z", "489510.0", "DJ2AX10", 10489510.0, "DJ2AX"),
+            ("EW6FS", "2138Z", "296174.0", "EW1H", 1296174.0, "EW1H"),
+            ("DA125RH", "2139Z", "489510.0", "DJ2AX10", 10489510.0, "DJ2AX"),
+            ("GB3CMS/B", "2140Z", "036895.9", "G0API", 10368959.0, "G0API"),
+            ("OK1DO", "2141Z", "048954.0", "4Z5CP", 10489540.0, "4Z5CP"),
             ("OK2OZL", "2142Z", "144174.0", "HA9AL", 144174.0, "HA9AL"),
             ("JJ1NNJ", "2143Z", "432065.0", "DD0VF", 432065.0, "DD0VF"),
             ("CT3IQ", "2144Z", "249150.0", "CT3IQ", 249150.0, "CT3IQ"),
             ("DX9AA", "2145Z", "400100.0", "W1AW", 3400100.0, "W1AW"),
         )
         self.adapter.snapshot_limit = 10
-        self.responses.append(page(row("DX1AA", "2139Z")))
+        self.responses.append(page(row("DX1AA", "2137Z")))
         await self.adapter.poll()
         rows = [row(dx, spot_time, frequency, "FT8", spotter) for dx, spot_time, frequency, spotter, *_ in cases]
-        snapshot = await self.poll(page(*reversed(rows), row("DX1AA", "2139Z"), footer="Fri Nov 13 21:46:00 UTC 2026"))
+        snapshot = await self.poll(page(*reversed(rows), row("DX1AA", "2137Z"), footer="Fri Nov 13 21:46:00 UTC 2026"))
         self.assertEqual(
             [(spot["dx_callsign"], spot["frequency"], spot["spotter_callsign"]) for spot in snapshot.spots],
             [(dx, frequency, spotter) for dx, _, _, _, frequency, spotter in cases],
