@@ -34,7 +34,7 @@ import { open_db_and_evict as open_db_and_evict_spots } from "@/utils/spot_cache
 import Maidenhead from "maidenhead";
 
 import { useLocalStorage, useMediaQuery } from "@uidotdev/usehooks";
-import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ToastContainer, toast } from "react-toastify";
 
@@ -196,7 +196,10 @@ function MainContent({
         }));
     }
 
-    const max_radius = get_max_radius(map_controls.location.location, spots);
+    const max_radius = useMemo(
+        () => get_max_radius(map_controls.location.location, spots),
+        [map_controls.location.location, spots],
+    );
 
     const prev_auto_radius_ref = useRef(auto_radius);
     useEffect(() => {
