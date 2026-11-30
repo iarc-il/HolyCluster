@@ -25,6 +25,59 @@ export function make_visibility_check(projection) {
     return point => d3.geoDistance(center, point) <= Math.PI / 2;
 }
 
+const DEG = Math.PI / 180;
+// Pixels beyond the clip circle that a spot can still reach (stroke width, markers).
+const CULL_MARGIN_PX = 30;
+
+function to_unit_vector([lon, lat]) {
+    const cos_lat = Math.cos(lat * DEG);
+    return [cos_lat * Math.cos(lon * DEG), cos_lat * Math.sin(lon * DEG), Math.sin(lat * DEG)];
+}
+
+const dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+const cross = (u, v) => [
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0],
+];
+
+// Returns a predicate that is false only for spots that cannot put a pixel inside the
+// clip circle: the great-circle arc between the endpoints stays outside the spherical
+// cap that the circle shows. Conservative: any degenerate case keeps the spot.
+export function make_spot_cull_check(projection, dims, is_globe) {
+    const reach = (dims.radius + CULL_MARGIN_PX) / projection.scale();
+    // Azimuthal equidistant: r = scale * d. Orthographic: r = scale * sin(d), d <= 90deg.
+    const cap = is_globe ? Math.asin(Math.min(1, reach)) : reach;
+    if (!is_globe && cap >= Math.PI - 1e-3) return () => true;
+
+    const cap_cos = Math.cos(cap + 1e-6);
+    const [rotate_lon, rotate_lat] = projection.rotate();
+    const center = to_unit_vector([-rotate_lon, -rotate_lat]);
+
+    return spot => {
+        const a = to_unit_vector(spot.spotter_loc);
+        const b = to_unit_vector(spot.dx_loc);
+        if (dot(center, a) >= cap_cos || dot(center, b) >= cap_cos) return true;
+
+        const normal = cross(a, b);
+        const normal_len2 = dot(normal, normal);
+        if (normal_len2 < 1e-12) return true;
+
+        // Closest point of the whole great circle to the center: the center minus its
+        // component along the normal.
+        const along = dot(center, normal) / normal_len2;
+        const closest = center.map((value, i) => value - along * normal[i]);
+        const closest_len = Math.hypot(...closest);
+        if (closest_len < 1e-9) return true;
+
+        // The arc drawn is the short one, so the closest point only counts if it lies
+        // between a and b. Otherwise an endpoint is the closest point, already checked.
+        const is_on_arc =
+            dot(cross(a, closest), normal) >= 0 && dot(cross(closest, b), normal) >= 0;
+        return is_on_arc && dot(center, closest) / closest_len >= cap_cos;
+    };
+}
+
 export function build_geojson_line(spot) {
     return {
         type: "LineString",
@@ -250,13 +303,16 @@ export function draw_spots(
     context.arc(dims.center_x, dims.center_y, dims.radius, 0, 2 * Math.PI);
     context.clip();
 
-    const draw = (spot, is_bold) =>
+    const may_be_visible = make_spot_cull_check(projection, dims, is_globe);
+    const draw = (spot, is_bold) => {
+        if (!may_be_visible(spot)) return;
         draw_spot(context, spot, colors, dash_offset, missing_flash_phase, {
             is_bold,
             path_generator,
             projection,
             is_visible,
         });
+    };
 
     const bold_spots = [];
     for (const spot of spots) {
