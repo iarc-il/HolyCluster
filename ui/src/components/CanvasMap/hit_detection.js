@@ -1,6 +1,6 @@
 import { get_mode_shape } from "@/data/mode_shapes.js";
 import * as d3 from "d3";
-import { build_geojson_line, make_visibility_check } from "./draw_spots.js";
+import { build_geojson_line, make_spot_cull_check, make_visibility_check } from "./draw_spots.js";
 
 const TYPE_OFFSET = { dx: 0, arc: 1, spotter: 2 };
 
@@ -94,7 +94,9 @@ export function draw_shadow_map(shadow_context, spots, dims, projection, is_glob
     shadow_context.arc(dims.center_x, dims.center_y, dims.radius, 0, 2 * Math.PI);
     shadow_context.clip();
 
+    const may_be_visible = make_spot_cull_check(projection, dims, is_globe);
     spots.forEach((spot, spot_index) => {
+        if (!may_be_visible(spot)) return;
         draw_shadow_spot(shadow_context, spot, spot_index, {
             path_generator: shadow_path_generator,
             projection,
