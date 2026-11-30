@@ -22,9 +22,23 @@ export default function useHistorySpots(startTime, endTime, window_size_ms, step
     // useSyncExternalStore is happy; the actual (non-trivial) snapshot
     // computation is memoized off it instead of recomputed every render.
     const version = useSyncExternalStore(subscribe, get_version);
+    const previous_snapshot_ref = useRef(EMPTY_SNAPSHOT);
     const snapshot = useMemo(() => {
         if (start_ms === null || end_ms === null) return EMPTY_SNAPSHOT;
-        return get_spots(start_ms, end_ms);
+        const next = get_spots(start_ms, end_ms);
+        // Prefetched windows outside the range bump the version too; keep the
+        // previous identity when nothing in this range changed so consumers
+        // (the map overlay) don't redraw for nothing.
+        const previous = previous_snapshot_ref.current;
+        if (
+            previous.is_complete === next.is_complete &&
+            previous.spots.length === next.spots.length &&
+            previous.spots.every((spot, i) => spot === next.spots[i])
+        ) {
+            return previous;
+        }
+        previous_snapshot_ref.current = next;
+        return next;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [version, start_ms, end_ms]);
 
