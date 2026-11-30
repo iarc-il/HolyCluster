@@ -34,6 +34,12 @@ def identity(spot: dict, frequency_offset: int = 0) -> str:
     return ":".join(str(values[field]) for field in MATCH_FIELDS)
 
 
+def is_web_spot(spot: dict) -> bool:
+    """DX Summit marks spots submitted through its website with a trailing -@."""
+    markers = SPOTTER_MARKERS.search(str(spot.get("spotter_callsign", "")).strip().upper())
+    return markers is not None and "@" in markers.group()
+
+
 def identity_variants(spot: dict) -> tuple[str, ...]:
     """Feeds round or truncate to 0.1 kHz differently, so neighbors are the same spot."""
     return tuple(identity(spot, offset) for offset in (0, -1, 1))

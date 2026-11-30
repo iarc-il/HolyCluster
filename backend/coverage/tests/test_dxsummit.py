@@ -61,7 +61,7 @@ class DXSummitTests(unittest.IsolatedAsyncioTestCase):
             {
                 "time": "2233Z",
                 "dx_callsign": "BD3CT",
-                "spotter_callsign": "AD1C",
+                "spotter_callsign": "AD1C-12",
                 "frequency": 21074.0,
                 "comment": "FT8",
                 "observed_at": datetime(2026, 11, 3, 22, 33, 1, tzinfo=timezone.utc).timestamp(),
@@ -85,7 +85,8 @@ class DXSummitTests(unittest.IsolatedAsyncioTestCase):
             identity(spot),
         )
         _, other = DXSummitAdapter._normalize(record(2, de_call="ad1c-@", comment=None))
-        self.assertEqual(other["spotter_callsign"], "AD1C")
+        self.assertEqual(other["spotter_callsign"], "AD1C-@")
+        self.assertEqual(identity(other), identity({**other, "spotter_callsign": "AD1C"}))
         self.assertEqual(other["comment"], "")
         _, other = DXSummitAdapter._normalize(record(2, de_call="ad1c-A"))
         self.assertEqual(other["spotter_callsign"], "AD1C-A")

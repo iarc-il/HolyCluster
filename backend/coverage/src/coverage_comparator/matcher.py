@@ -5,7 +5,7 @@ from collections.abc import Callable
 from loguru import logger
 from redis.exceptions import WatchError
 
-from .adapters import SERVICES, SOURCES, encode_spot, identity_variants, validate_source
+from .adapters import SERVICES, SOURCES, encode_spot, identity_variants, is_web_spot, validate_source
 from .metrics import PIPELINE_RESULTS, Metrics
 from .samples import SampleSink
 
@@ -43,7 +43,7 @@ def service_only_cause(window: dict) -> str:
     if "success" in results:
         return "pipeline_gap"
     if not results:
-        return "not_observed"
+        return "web_only" if window.get("web") else "not_observed"
     if len(results) > 1:
         return "multiple_drops"
     return results.pop()
@@ -251,6 +251,7 @@ class Matcher:
         validate_source(source)
         keys = window_keys(spot)
         encoded = encode_spot(spot, self.sample_max_bytes)
+        web = is_web_spot(spot)
         if event_id is not None:
             if source != "holy":
                 raise ValueError("Stream IDs are for Holy observations only")
@@ -288,6 +289,8 @@ class Matcher:
                     },
                 }
             window = state["windows"][key]
+            if web:
+                window["web"] = True
             if source in window["sources"]:
                 window["deadline"] = min(
                     window["opened"] + 2 * self.window,

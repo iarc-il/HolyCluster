@@ -2,7 +2,6 @@
 
 import json
 import math
-import re
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
@@ -83,7 +82,8 @@ class DXSummitAdapter:
         return upstream_id, {
             "time": date.strftime("%H%MZ"),
             "dx_callsign": dx.strip().upper(),
-            "spotter_callsign": re.sub(r"-(?:\d+|@)$", "", spotter.strip().upper()),
+            # Keep the -@ web marker. Coverage identity strips it and attributes web-only spots.
+            "spotter_callsign": spotter.strip().upper(),
             "frequency": frequency,
             "comment": comment,
             "observed_at": date.timestamp(),

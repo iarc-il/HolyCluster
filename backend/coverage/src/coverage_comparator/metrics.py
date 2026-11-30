@@ -18,6 +18,7 @@ SERVICE_ONLY_CAUSES = (
     *PIPELINE_RESULTS[1:],
     "multiple_drops",
     "pipeline_gap",
+    "web_only",
     "not_observed",
 )
 PREFIX = "holycluster_coverage_"

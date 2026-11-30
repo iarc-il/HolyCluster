@@ -7,6 +7,7 @@ import fakeredis.aioredis
 from prometheus_client import CollectorRegistry, generate_latest
 
 from coverage_comparator.adapters import SERVICES, FakeAdapter, Snapshot
+from coverage_comparator.feeds.dxsummit import DXSummitAdapter
 from coverage_comparator.matcher import Matcher, empty_state
 from coverage_comparator.metrics import Metrics
 from coverage_comparator.postgres_samples import PostgresSampleSink
@@ -128,6 +129,24 @@ class MatcherTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.count("dxdata", "service_only"), 2)
         self.assertEqual(self.cause_count("dxdata", "invalid_band"), 1)
         self.assertEqual(self.cause_count("dxdata", "not_observed"), 1)
+
+    async def test_dx_summit_web_spots_are_attributed_as_web_only(self):
+        def dxsummit(number, dx, spotter):
+            record = {"id": number, "time": "2026-11-03T12:00:00Z", "frequency": 14074, "comment": ""}
+            return DXSummitAdapter._normalize({**record, "dx_call": dx, "de_call": spotter})[1]
+
+        web = dxsummit(1, "4X1AA", "w1aa-@")
+        await self.matcher.observe("dxsummit", web, 60)
+        await self.matcher.observe("dxdata", {**web, "spotter_callsign": "W1AA"}, 61)
+        dropped = dxsummit(2, "4X2AA", "w1aa-@")
+        await self.matcher.observe("dxsummit", dropped, 60)
+        await self.matcher.observe_pipeline({**dropped, "spotter_callsign": "W1AA"}, "invalid_band", 61)
+        await self.matcher.observe("dxsummit", dxsummit(3, "4X3AA", "w1aa"), 60)
+        await self.matcher.finalize(130)
+        self.assertEqual(self.cause_count("dxsummit", "web_only"), 1)
+        self.assertEqual(self.cause_count("dxdata", "web_only"), 1)
+        self.assertEqual(self.cause_count("dxsummit", "invalid_band"), 1)
+        self.assertEqual(self.cause_count("dxsummit", "not_observed"), 1)
 
     async def test_holy_output_takes_precedence_over_pipeline_drop(self):
         await self.matcher.observe("dxsummit", SPOT, 60)
