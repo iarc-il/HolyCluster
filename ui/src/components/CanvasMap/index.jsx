@@ -190,10 +190,8 @@ function CanvasMap({
         map_canvas_ref,
         voacap_canvas_ref,
         spots_canvas_ref,
-        shadow_canvas_ref,
         canvas_refs,
         dash_offset_ref,
-        shadow_render_state_ref,
     } = useCanvasLayers(dims);
 
     const { projection_ref, base_scale_ref } = useMapProjection(
