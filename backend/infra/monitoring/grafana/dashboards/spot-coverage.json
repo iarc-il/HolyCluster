@@ -564,7 +564,7 @@
       "id": 6,
       "title": "Spots we missed \u2014 selected range",
       "type": "barchart",
-      "description": "Their spots per service: matched, or missed by HolyCluster and split by the correlated pipeline result. Pipeline gap means collection succeeded but no HolyCluster output reached comparison; not observed means no pipeline event matched; unattributed preserves older or incomplete telemetry. Bars show counts.",
+      "description": "Their spots per service: matched, or missed by HolyCluster and split by the correlated pipeline result. Banned spotter means the pipeline intentionally dropped a W3LPL or J9AQ spot. Pipeline gap means collection succeeded but no HolyCluster output reached comparison; web-only means DX Summit marked the spot as a website submission (-@) and no pipeline event matched; not observed means no pipeline event matched; unattributed preserves older or incomplete telemetry. Bars show counts.",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -707,6 +707,30 @@
           "instant": true,
           "range": false,
           "format": "table"
+        },
+        {
+          "refId": "L",
+          "expr": "sum by (service) (increase(holycluster_coverage_service_only_causes_total{service=~\"${service:regex}\",cause=\"banned\"}[$__range]))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "M",
+          "expr": "sum by (service) (increase(holycluster_coverage_service_only_causes_total{service=~\"${service:regex}\",cause=\"web_only\"}[$__range]))",
+          "legendFormat": "",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "instant": true,
+          "range": false,
+          "format": "table"
         }
       ],
       "fieldConfig": {
@@ -794,6 +818,21 @@
           {
             "matcher": {
               "id": "byRegexp",
+              "options": "^Web-only \\(DX Summit\\)$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
               "options": "^(Not observed at pipeline|Unattributed)$"
             },
             "properties": [
@@ -832,7 +871,9 @@
                 "Value #H",
                 "Value #I",
                 "Value #J",
-                "Value #K"
+                "Value #K",
+                "Value #L",
+                "Value #M"
               ]
             }
           }
@@ -850,10 +891,12 @@
               "Value #E": 5,
               "Value #F": 6,
               "Value #G": 7,
-              "Value #H": 8,
-              "Value #I": 9,
-              "Value #J": 10,
-              "Value #K": 11
+              "Value #L": 8,
+              "Value #H": 9,
+              "Value #I": 10,
+              "Value #M": 11,
+              "Value #J": 12,
+              "Value #K": 13
             },
             "renameByName": {
               "service": "Service",
@@ -864,8 +907,10 @@
               "Value #E": "Dropped: enrichment error",
               "Value #F": "Dropped: South Pole locator",
               "Value #G": "Dropped: persistence error",
+              "Value #L": "Dropped: banned spotter",
               "Value #H": "Multiple drop reasons",
               "Value #I": "Pipeline gap",
+              "Value #M": "Web-only (DX Summit)",
               "Value #J": "Not observed at pipeline",
               "Value #K": "Unattributed"
             }

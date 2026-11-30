@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 from coverage_comparator.adapters import SERVICES
+from coverage_comparator.metrics import SERVICE_ONLY_CAUSES
 
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -46,6 +47,17 @@ class MonitoringConfigTests(unittest.TestCase):
             tuple(option["value"] for option in service["options"] if option["value"] != "$__all"),
             SERVICES,
         )
+
+    def test_coverage_dashboard_shows_every_missed_spot_cause(self):
+        dashboard = json.loads((MONITORING / "grafana/dashboards/spot-coverage.json").read_text())
+        panel = next(panel for panel in dashboard["panels"] if panel["title"] == "Spots we missed — selected range")
+        shown = {
+            cause
+            for target in panel["targets"]
+            for cause in re.findall(r'cause="([^"]+)"', target["expr"])
+            if f"Value #{target['refId']}" in panel["transformations"][2]["options"]["renameByName"]
+        }
+        self.assertEqual(shown, set(SERVICE_ONLY_CAUSES))
 
     def test_dashboards_use_dynamic_navigation(self):
         dashboards = [json.loads(path.read_text()) for path in (MONITORING / "grafana/dashboards").glob("*.json")]
