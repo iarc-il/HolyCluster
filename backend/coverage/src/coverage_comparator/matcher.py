@@ -5,7 +5,7 @@ from collections.abc import Callable
 from loguru import logger
 from redis.exceptions import WatchError
 
-from .adapters import SERVICES, SOURCES, encode_spot, identity, validate_source
+from .adapters import SERVICES, SOURCES, encode_spot, identity_variants, validate_source
 from .metrics import PIPELINE_RESULTS, Metrics
 from .samples import SampleSink
 
@@ -47,6 +47,11 @@ def service_only_cause(window: dict) -> str:
     if len(results) > 1:
         return "multiple_drops"
     return results.pop()
+
+
+def window_keys(spot: dict) -> tuple[str, ...]:
+    """Return the exact window key first, then the 0.1 kHz neighbor keys."""
+    return tuple(hashlib.sha256(variant.encode()).hexdigest() for variant in identity_variants(spot))
 
 
 def stream_id(value: str) -> tuple[int, int]:
@@ -93,7 +98,7 @@ class Matcher:
                 return "stale"
         return None
 
-    async def change(self, now: float, mutate: Callable, *, window_key: str | None = None, load_due=False):
+    async def change(self, now: float, mutate: Callable, *, window_keys: tuple[str, ...] = (), load_due=False):
         # WATCH keeps stream replay and finalization atomic without a lease expiry race.
         while True:
             async with self.redis.pipeline(transaction=True) as pipe:
@@ -127,8 +132,7 @@ class Matcher:
                         if load_due
                         else set()
                     )
-                    if window_key is not None:
-                        keys.add(window_key)
+                    keys.update(window_keys)
                     if reset:
                         keys.clear()
                     state["windows"] = {}
@@ -136,8 +140,11 @@ class Matcher:
                         value = await pipe.hget("coverage:windows", key)
                         if value:
                             state["windows"][key] = json.loads(value)
-                    finalized_until = await pipe.zscore(FINALIZED, window_key) if window_key is not None else None
-                    state["_recently_finalized"] = finalized_until is not None and finalized_until > now
+                    state["_recently_finalized"] = set()
+                    for key in window_keys:
+                        finalized_until = await pipe.zscore(FINALIZED, key)
+                        if finalized_until is not None and finalized_until > now:
+                            state["_recently_finalized"].add(key)
                     state["_finalized_keys"] = []
                     before = {key: json.dumps(value, allow_nan=False) for key, value in state["windows"].items()}
                     count = 0 if reset else await pipe.zcard("coverage:deadlines")
@@ -242,7 +249,7 @@ class Matcher:
 
     async def observe(self, source: str, spot: dict, now: float, *, event_id: str | None = None):
         validate_source(source)
-        key = hashlib.sha256(identity(spot).encode()).hexdigest()
+        keys = window_keys(spot)
         encoded = encode_spot(spot, self.sample_max_bytes)
         if event_id is not None:
             if source != "holy":
@@ -256,6 +263,7 @@ class Matcher:
                 state["last_event_id"] = event_id
             self.finish(state, now)
             state["feeds"][source]["spot"] = now
+            key = next((candidate for candidate in keys if candidate in state["windows"]), keys[0])
             if key not in state["windows"]:
                 if state["pending_windows"] >= self.max_windows:
                     for feed in state["feeds"].values():
@@ -288,13 +296,13 @@ class Matcher:
             else:
                 window["sources"].append(source)
 
-        state = await self.change(now, update, window_key=key, load_due=True)
+        state = await self.change(now, update, window_keys=keys, load_due=True)
         await self.flush_samples(now, state)
 
     async def observe_pipeline(self, spot: dict, result: str, now: float) -> str:
         if result not in PIPELINE_RESULTS:
             raise ValueError("Unknown pipeline result")
-        key = hashlib.sha256(identity(spot).encode()).hexdigest()
+        keys = window_keys(spot)
         encode_spot(spot, self.sample_max_bytes)
         status = "pending"
 
@@ -302,20 +310,27 @@ class Matcher:
             nonlocal status
             status = "pending"
             self.finish(state, now)
-            if state["_recently_finalized"] or key in state["_finalized_keys"]:
-                if key not in state["_finalized_keys"]:
-                    state["_finalized_keys"].append(key)
+            finalized = [
+                candidate
+                for candidate in keys
+                if candidate in state["_recently_finalized"] or candidate in state["_finalized_keys"]
+            ]
+            if finalized:
+                for candidate in finalized:
+                    if candidate not in state["_finalized_keys"]:
+                        state["_finalized_keys"].append(candidate)
                 status = "discarded"
                 return
-            window = state["windows"].get(key)
-            if window is None:
+            key = next((candidate for candidate in keys if candidate in state["windows"]), None)
+            if key is None:
                 return
+            window = state["windows"][key]
             results = window.setdefault("pipeline_results", [])
             if result not in results:
                 results.append(result)
             status = "matched"
 
-        state = await self.change(now, update, window_key=key, load_due=True)
+        state = await self.change(now, update, window_keys=keys, load_due=True)
         await self.flush_samples(now, state)
         return status
 

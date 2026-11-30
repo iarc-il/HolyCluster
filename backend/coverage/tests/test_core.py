@@ -110,6 +110,25 @@ class MatcherTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.count("dxscape", "matched"), len(markers))
         self.assertEqual(self.count("dxscape", "service_only"), 0)
 
+    async def test_frequency_rounding_differences_still_match(self):
+        pairs = ((7076.17, "7076.1"), (7076.6, 7076.5), (1830.45, 1830.4), (7076.25, 7076.3))
+        for index, (ours, theirs) in enumerate(pairs):
+            spot = {**SPOT, "dx_callsign": f"4X{index}AA"}
+            await self.matcher.observe("holy", {**spot, "frequency": ours}, 60)
+            await self.matcher.observe("dxdata", {**spot, "frequency": theirs}, 61)
+        dropped = {**SPOT, "dx_callsign": "4X9AA"}
+        await self.matcher.observe("dxdata", {**dropped, "frequency": 7076.1}, 60)
+        await self.matcher.observe_pipeline({**dropped, "frequency": 7076.17}, "invalid_band", 61)
+        distinct = {**SPOT, "dx_callsign": "4X8AA"}
+        await self.matcher.observe("holy", {**distinct, "frequency": 14074.0}, 60)
+        await self.matcher.observe("dxdata", {**distinct, "frequency": 14074.2}, 61)
+        await self.matcher.finalize(130)
+        self.assertEqual(self.count("dxdata", "matched"), len(pairs))
+        self.assertEqual(self.count("dxdata", "holy_only"), 1)
+        self.assertEqual(self.count("dxdata", "service_only"), 2)
+        self.assertEqual(self.cause_count("dxdata", "invalid_band"), 1)
+        self.assertEqual(self.cause_count("dxdata", "not_observed"), 1)
+
     async def test_holy_output_takes_precedence_over_pipeline_drop(self):
         await self.matcher.observe("dxsummit", SPOT, 60)
         await self.matcher.observe_pipeline(SPOT, "invalid_band", 61)

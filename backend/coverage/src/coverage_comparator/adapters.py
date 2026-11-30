@@ -17,7 +17,8 @@ def validate_source(source: str) -> None:
         raise ValueError("Unknown coverage source")
 
 
-def identity(spot: dict) -> str:
+def identity(spot: dict, frequency_offset: int = 0) -> str:
+    """Return the match identity, optionally shifted by whole 0.1 kHz steps."""
     if not isinstance(spot, dict):
         raise ValueError("Expected a normalized spot dict")
     for field in IDENTITY_FIELDS:
@@ -28,9 +29,14 @@ def identity(spot: dict) -> str:
     frequency = float(spot["frequency"])
     if not dx or not spotter or not math.isfinite(frequency) or frequency <= 0:
         raise ValueError("Invalid normalized identity")
-    frequency = round(frequency, 1)
+    frequency = (round(frequency * 10) + frequency_offset) / 10
     values = {"dx_callsign": dx, "frequency": frequency, "spotter_callsign": spotter}
     return ":".join(str(values[field]) for field in MATCH_FIELDS)
+
+
+def identity_variants(spot: dict) -> tuple[str, ...]:
+    """Feeds round or truncate to 0.1 kHz differently, so neighbors are the same spot."""
+    return tuple(identity(spot, offset) for offset in (0, -1, 1))
 
 
 def encode_spot(spot: dict, max_bytes: int) -> str:
