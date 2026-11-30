@@ -1,5 +1,5 @@
 import { play_alert_sound } from "@/utils.js";
-import { createContext, useContext, useEffect } from "react";
+import { createContext, useContext, useEffect, useMemo } from "react";
 import useCallsignSearch from "./useCallsignSearch";
 import { useFilters } from "./useFilters";
 import useHistorySpots from "./useHistorySpots";
@@ -48,14 +48,18 @@ export const SpotDataProvider = ({
     // Hard guarantee, independent of whatever fed history_raw_spots: while in
     // history mode the table may only ever show spots inside the selected
     // window. Never fall through to live spots here, regardless of source.
+    const history_window_spots = useMemo(() => {
+        if (!is_history_mode) return null;
+        return history_raw_spots.filter(spot => {
+            const time_ms = spot.time * 1000;
+            return time_ms >= startTime.getTime() && time_ms <= endTime.getTime();
+        });
+    }, [is_history_mode, history_raw_spots, startTime, endTime]);
     let raw_spots = ws_raw_spots;
     if (is_callsign_search) {
         raw_spots = search_raw_spots;
     } else if (is_history_mode) {
-        raw_spots = history_raw_spots.filter(spot => {
-            const time_ms = spot.time * 1000;
-            return time_ms >= startTime.getTime() && time_ms <= endTime.getTime();
-        });
+        raw_spots = history_window_spots;
     }
     const new_spot_ids = is_history_mode || is_callsign_search ? new Set() : ws_new_spot_ids;
     const {
