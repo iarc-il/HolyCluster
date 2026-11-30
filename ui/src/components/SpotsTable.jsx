@@ -272,6 +272,71 @@ function get_sota_points_style(points) {
     };
 }
 
+// Every row has several FitText. Measuring each one right after resizing the previous
+// one forces a layout of the whole table per measurement, so all the pending texts
+// are fitted together: reset them, measure them all, then resize them all.
+const pending_fits = new Set();
+
+function fit_pending_texts() {
+    const fits = [...pending_fits];
+    pending_fits.clear();
+
+    for (const { text } of fits) {
+        if (text.style.fontSize !== "") text.style.fontSize = "";
+    }
+
+    const minimum_size = 9;
+    const shrunk = [];
+    const sizes = fits.map(fit => {
+        const { container, text } = fit;
+        const available_width = container.clientWidth;
+        fit.width = available_width;
+        if (available_width <= 0 || text.scrollWidth <= available_width) return null;
+
+        const style = getComputedStyle(text);
+        const maximum_size = Number.parseFloat(style.fontSize) || 14;
+        const padding =
+            Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+        const ratio = (available_width - padding) / (text.scrollWidth - padding);
+        return Math.max(
+            Math.min(minimum_size, maximum_size),
+            Math.floor(maximum_size * ratio * 4) / 4,
+        );
+    });
+
+    fits.forEach((fit, index) => {
+        if (sizes[index] === null) return;
+        fit.size = sizes[index];
+        fit.text.style.fontSize = `${fit.size}px`;
+        shrunk.push(fit);
+    });
+
+    // Text width is not exactly proportional to the font size, so step down until it fits
+    for (let pass = 0; pass < 3; pass += 1) {
+        const overflowing = shrunk.filter(
+            ({ container, text, size }) =>
+                size > minimum_size && text.scrollWidth > container.clientWidth,
+        );
+        if (overflowing.length === 0) return;
+
+        const next_sizes = overflowing.map(({ container, text, size }) =>
+            Math.max(
+                minimum_size,
+                Math.floor(((size * container.clientWidth) / text.scrollWidth) * 4) / 4 - 0.25,
+            ),
+        );
+        overflowing.forEach((fit, index) => {
+            fit.size = next_sizes[index];
+            fit.text.style.fontSize = `${fit.size}px`;
+        });
+    }
+}
+
+function queue_fit(fit) {
+    if (pending_fits.size === 0) requestAnimationFrame(fit_pending_texts);
+    pending_fits.add(fit);
+}
+
 export function FitText({ value, children, className = "", style, title }) {
     const container_ref = useRef(null);
     const text_ref = useRef(null);
@@ -281,40 +346,18 @@ export function FitText({ value, children, className = "", style, title }) {
         const text = text_ref.current;
         if (!container || !text) return;
 
-        text.style.fontSize = "";
-        const maximum_size = Number.parseFloat(getComputedStyle(text).fontSize) || 14;
-        const minimum_size = Math.min(9, maximum_size);
+        const fit = { container, text, width: null, size: null };
+        queue_fit(fit);
+        if (typeof ResizeObserver === "undefined") return () => pending_fits.delete(fit);
 
-        function fit_text() {
-            const available_width = container.clientWidth;
-            if (available_width <= 0) return;
-
-            text.style.fontSize = `${maximum_size}px`;
-            if (text.scrollWidth <= available_width) return;
-
-            let lower_size = minimum_size;
-            let upper_size = maximum_size;
-            text.style.fontSize = `${minimum_size}px`;
-            if (text.scrollWidth > available_width) return;
-
-            for (let index = 0; index < 5; index += 1) {
-                const middle_size = (lower_size + upper_size) / 2;
-                text.style.fontSize = `${middle_size}px`;
-                if (text.scrollWidth <= available_width) {
-                    lower_size = middle_size;
-                } else {
-                    upper_size = middle_size;
-                }
-            }
-            text.style.fontSize = `${lower_size}px`;
-        }
-
-        fit_text();
-        if (typeof ResizeObserver === "undefined") return;
-
-        const resize_observer = new ResizeObserver(fit_text);
+        const resize_observer = new ResizeObserver(() => {
+            if (container.clientWidth !== fit.width) queue_fit(fit);
+        });
         resize_observer.observe(container);
-        return () => resize_observer.disconnect();
+        return () => {
+            resize_observer.disconnect();
+            pending_fits.delete(fit);
+        };
     }, [value]);
 
     return (
