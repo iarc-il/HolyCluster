@@ -100,6 +100,16 @@ class MatcherTests(unittest.IsolatedAsyncioTestCase):
         for _, cause in cases:
             self.assertEqual(self.cause_count("dxsummit", cause), 1)
 
+    async def test_spotter_origin_markers_do_not_split_identity(self):
+        markers = ("-#", "-@", "-2-@", " -@")
+        for index, marker in enumerate(markers):
+            spot = {**SPOT, "dx_callsign": f"4X{index}AA"}
+            await self.matcher.observe("holy", spot, 60)
+            await self.matcher.observe("dxscape", {**spot, "spotter_callsign": f"W1AA{marker}"}, 61)
+        await self.matcher.finalize(130)
+        self.assertEqual(self.count("dxscape", "matched"), len(markers))
+        self.assertEqual(self.count("dxscape", "service_only"), 0)
+
     async def test_holy_output_takes_precedence_over_pipeline_drop(self):
         await self.matcher.observe("dxsummit", SPOT, 60)
         await self.matcher.observe_pipeline(SPOT, "invalid_band", 61)

@@ -8,6 +8,8 @@ SERVICES = ("dxsummit", "dxheat", "dxwatch", "dxdata", "hamqth", "dxscape")
 SOURCES = ("holy", *SERVICES)
 IDENTITY_FIELDS = ("time", "dx_callsign", "frequency", "spotter_callsign")
 MATCH_FIELDS = ("dx_callsign", "frequency", "spotter_callsign")
+# SSIDs, RBN skimmer (-#) and DX Summit web (-@) markers are not part of the callsign.
+SPOTTER_MARKERS = re.compile(r"(?:\s*-(?:\d+|#|@))+$")
 
 
 def validate_source(source: str) -> None:
@@ -22,7 +24,7 @@ def identity(spot: dict) -> str:
         if not isinstance(spot.get(field), (str, int, float)) or isinstance(spot[field], bool):
             raise ValueError(f"Invalid identity field: {field}")
     dx = str(spot["dx_callsign"]).strip().upper()
-    spotter = re.sub(r"-\d+$", "", str(spot["spotter_callsign"]).strip().upper())
+    spotter = SPOTTER_MARKERS.sub("", str(spot["spotter_callsign"]).strip().upper())
     frequency = float(spot["frequency"])
     if not dx or not spotter or not math.isfinite(frequency) or frequency <= 0:
         raise ValueError("Invalid normalized identity")
