@@ -205,7 +205,7 @@ function CanvasMap({
         gesture_active_ref,
     );
 
-    const hit_test = useMapHitTest(shadow_canvas_ref, projection_ref, render_state_ref);
+    const hit_test = useMapHitTest(dims, canvas_refs, projection_ref, render_state_ref);
     hit_test_ref.current = hit_test;
 
     useMapRedraw({

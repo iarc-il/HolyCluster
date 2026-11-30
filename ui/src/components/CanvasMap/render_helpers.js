@@ -88,7 +88,7 @@ export function do_redraw(
     projection_ref,
     render_state_ref,
     canvas_refs,
-    { skip_map = false, skip_shadow = false, fast = false } = {},
+    { skip_map = false, fast = false } = {},
 ) {
     const profile_label = skip_map
         ? "do_redraw.overlay"
@@ -219,10 +219,6 @@ export function do_redraw(
                     );
                 });
             });
-        }
-
-        if (!skip_shadow) {
-            draw_shadow_layer(dims, projection, render_state_ref, canvas_refs);
         }
 
         const voacap_canvas = canvas_refs.voacap_canvas_ref.current;

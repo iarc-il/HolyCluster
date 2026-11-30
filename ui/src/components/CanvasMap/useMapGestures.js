@@ -208,7 +208,6 @@ export function useMapGestures({
                     }
                     last_gesture_draw_ref.current = now;
                     do_redraw(dims, projection_ref, render_state_ref, canvas_refs, {
-                        skip_shadow: true,
                         fast: true,
                     });
                     is_drawing = false;
@@ -252,7 +251,6 @@ export function useMapGestures({
                     }
                     last_gesture_draw_ref.current = now;
                     do_redraw(dims, projection_ref, render_state_ref, canvas_refs, {
-                        skip_shadow: true,
                         fast: true,
                     });
                     is_drawing = false;
@@ -463,7 +461,6 @@ export function useMapGestures({
                                 }
                                 last_gesture_draw_ref.current = now;
                                 do_redraw(dims, projection_ref, render_state_ref, canvas_refs, {
-                                    skip_shadow: true,
                                     fast: true,
                                 });
                                 is_drawing = false;

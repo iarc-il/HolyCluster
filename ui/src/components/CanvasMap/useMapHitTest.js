@@ -2,13 +2,17 @@ import { find_zone_label_number, get_active_overlay_systems } from "@/utils/zone
 import { find_dxcc_label } from "./draw_map.js";
 import { color_to_spot_index } from "./hit_detection.js";
 import { profile_map } from "./map_profile.js";
-import { DPR } from "./render_helpers.js";
+import { DPR, draw_shadow_layer } from "./render_helpers.js";
 
-export function useMapHitTest(shadow_canvas_ref, projection_ref, render_state_ref) {
+export function useMapHitTest(dims, canvas_refs, projection_ref, render_state_ref) {
     function get_data_from_shadow_canvas(x, y) {
         return profile_map("hit_test.shadow_canvas", () => {
-            const shadow_canvas = shadow_canvas_ref.current;
-            if (!shadow_canvas) return null;
+            const shadow_canvas = canvas_refs.shadow_canvas_ref.current;
+            const projection = projection_ref.current;
+            if (!shadow_canvas || !dims || !projection) return null;
+            // The shadow map is drawn lazily: only when a hit query needs it and
+            // the view or spots changed since it was last drawn.
+            draw_shadow_layer(dims, projection, render_state_ref, canvas_refs);
             const ctx = shadow_canvas.getContext("2d", { willReadFrequently: true });
             const [r, g, b] = profile_map(
                 "hit_test.getImageData",
