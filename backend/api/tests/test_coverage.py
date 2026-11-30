@@ -92,10 +92,10 @@ class CoverageTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(spots), 3)
         self.assertEqual(spots[0]["time"], float(raw["timestamp"]))
         self.assertNotIn("frequency", spots[0])
-        self.assertEqual(pipeline.xadd.call_count, 2)
+        self.assertEqual([call.args[1].get("type") for call in pipeline.xadd.call_args_list], [None, None, "pota"])
         for call in pipeline.xadd.call_args_list:
             self.assertEqual(call.args[0], "coverage-holy")
-            record = call.args[1]
+            record = {field: value for field, value in call.args[1].items() if field != "type"}
             self.assertEqual(
                 set(record),
                 {"time", "dx_callsign", "frequency", "spotter_callsign", "comment", "observed_at", "spot_key"},
@@ -114,20 +114,22 @@ class CoverageTest(unittest.IsolatedAsyncioTestCase):
     async def test_raw_identity_is_published_after_broadcast(self):
         before = count("success")
         await self.run_batch()
-        self.assertEqual(count("success"), before + 2)
+        self.assertEqual(count("success"), before + 3)
 
-    async def test_specialized_spots_are_excluded(self):
+    async def test_activity_spots_are_published_with_their_type(self):
         publisher = CoveragePublisher()
-        before = count("excluded")
         for spot_type in ("pota", "sota", "wwff"):
-            publisher.submit({**raw_spot(), "type": spot_type})
-        self.assertTrue(publisher.queue.empty())
-        self.assertEqual(count("excluded"), before + 3)
+            publisher.submit({**raw_spot(), "cluster": "pota.app", "type": spot_type})
+        records = [publisher.queue.get_nowait() for _ in range(3)]
+        self.assertEqual([record["type"] for record in records], ["pota", "sota", "wwff"])
+        for record in records:
+            self.assertEqual(record["spotter_callsign"], "DM5TO")
+            self.assertNotIn("cluster", record)
 
     async def test_publication_failure_does_not_retry_or_block_ack_delete(self):
         before = count("error")
         await self.run_batch(failure=ConnectionError("offline"))
-        self.assertEqual(count("error"), before + 2)
+        self.assertEqual(count("error"), before + 3)
 
     async def test_hung_publication_does_not_delay_ack_delete(self):
         await self.run_batch(hang=True)

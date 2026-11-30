@@ -215,6 +215,9 @@ class Matcher:
                 other = service in window["sources"]
                 if not holy and not other:
                     continue
+                # Activity feeds are not Telnet, so services are not expected to carry their spots.
+                if window.get("typed") and not other:
+                    continue
                 pair = window["pairs"].get(service)
                 if pair is None:
                     increment(state, "skipped", service, "warmup")
@@ -252,6 +255,7 @@ class Matcher:
         keys = window_keys(spot)
         encoded = encode_spot(spot, self.sample_max_bytes)
         web = is_web_spot(spot)
+        typed = bool(spot.get("type"))
         if event_id is not None:
             if source != "holy":
                 raise ValueError("Stream IDs are for Holy observations only")
@@ -291,6 +295,8 @@ class Matcher:
             window = state["windows"][key]
             if web:
                 window["web"] = True
+            if source == "holy":
+                window["typed"] = typed and window.get("typed", True)
             if source in window["sources"]:
                 window["deadline"] = min(
                     window["opened"] + 2 * self.window,

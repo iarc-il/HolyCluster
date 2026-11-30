@@ -128,6 +128,25 @@ class ConsumerTests(unittest.IsolatedAsyncioTestCase):
             self.registry.get_sample_value("holycluster_coverage_parse_errors_total", {"service": "holy"}), 0
         )
 
+    async def test_activity_spots_match_services_without_counting_as_extras(self):
+        for source in ("holy", "dxsummit"):
+            await self.matcher.health(source, True, 0)
+            await self.matcher.health(source, True, 60)
+        for event_id, dx, spot_type in (("60000-0", "4X1AA", "pota"), ("60000-1", "4X2AA", "wwff")):
+            await self.redis.xadd("coverage-holy", {**SPOT, "dx_callsign": dx, "type": spot_type}, id=event_id)
+        await self.redis.xadd("coverage-holy", {**SPOT, "dx_callsign": "4X3AA"}, id="60000-2")
+        records = await self.redis.xreadgroup(self.consumer.group, "comparator", {"coverage-holy": ">"})
+        await self.consumer.process(records)
+        await self.matcher.observe("dxsummit", SPOT, 61)
+        await self.matcher.finalize(121)
+        for result, expected in (("matched", 1), ("holy_only", 1), ("service_only", 0)):
+            self.assertEqual(
+                self.registry.get_sample_value(
+                    "holycluster_coverage_outcomes_total", {"service": "dxsummit", "result": result}
+                ),
+                expected,
+            )
+
     async def test_pending_recovery_after_processing_before_ack(self):
         event_id = await self.redis.xadd("coverage-holy", SPOT, id="60000-0")
         records = await self.redis.xreadgroup(self.consumer.group, "old-process", {"coverage-holy": ">"})
