@@ -191,6 +191,7 @@ function CanvasMap({
         voacap_canvas_ref,
         spots_canvas_ref,
         alert_canvas_ref,
+        top_canvas_ref,
         canvas_refs,
         dash_offset_ref,
     } = useCanvasLayers(dims);
@@ -378,6 +379,13 @@ function CanvasMap({
             <canvas
                 className="absolute top-0 left-0 pointer-events-none"
                 ref={alert_canvas_ref}
+                width={canvas_width}
+                height={canvas_height}
+                style={canvas_style}
+            />
+            <canvas
+                className="absolute top-0 left-0 pointer-events-none"
+                ref={top_canvas_ref}
                 width={canvas_width}
                 height={canvas_height}
                 style={canvas_style}
