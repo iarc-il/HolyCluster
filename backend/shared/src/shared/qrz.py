@@ -240,6 +240,9 @@ async def _get_locator_from_qrz(
     locator = _xml_text(root, "grid")
     if locator is None:
         return _lookup_error("qrz response did not contain grid")
+    if locator.upper().startswith("AA00"):
+        # Some records carry AA00aa, the South Pole, where the owner set no grid.
+        locator = None
 
     state = _xml_text(root, "state")
     cq_zone = parse_zone_int(root, QRZ_XML_NAMESPACE, "cqzone")

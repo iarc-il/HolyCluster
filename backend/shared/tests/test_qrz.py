@@ -40,6 +40,20 @@ class GetLocatorFromQrzTest(IsolatedAsyncioTestCase):
         self.assertEqual(result.locator_source, "cty")
         self.assertEqual((result.dxcc_code, result.cq_zone, result.itu_zone), (291, 5, 8))
 
+    async def test_placeholder_grid_uses_cty(self):
+        # Some QRZ records carry AA00aa, the South Pole, where the owner set no grid.
+        client = AsyncMock()
+        client.get.return_value = xml_response(
+            "<Callsign><geoloc>user</geoloc><grid>AA00aa</grid><state>NSW</state>"
+            "<cqzone>30</cqzone><ituzone>59</ituzone></Callsign>"
+        )
+        country = CtyCountry("Australia", "OC", 150, -33, 151, 30, 59)
+        with patch("shared.geo._resolve_cty_entity", return_value=country):
+            result = await get_geo_details(None, "session", "VK2SR", 3600, client, "dx")
+        self.assertEqual(result.locator_source, "cty")
+        self.assertEqual(result.locator[:2], "QF")
+        self.assertEqual((result.state, result.cq_zone, result.itu_zone), ("NSW", 30, 59))
+
     async def test_total_deadline_covers_refresh_and_sequential_lookups(self):
         client = AsyncMock()
         client.get.return_value = xml_response("<Session><Error>Session expired</Error></Session>")
