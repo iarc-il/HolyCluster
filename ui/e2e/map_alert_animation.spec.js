@@ -19,23 +19,36 @@ const PROFILE_STORE = {
     ],
 };
 
-// Composite of everything drawn above the base map (spots and any alert layer),
-// as a list of alpha values.
-function snapshot_spot_layers(page) {
-    return page.evaluate(() => {
-        const canvases = [...document.querySelectorAll('[data-tour="map-canvas"] canvas')].slice(2);
-        const { width, height } = canvases[0];
-        const scratch = document.createElement("canvas");
-        scratch.width = width;
-        scratch.height = height;
-        const ctx = scratch.getContext("2d", { willReadFrequently: true });
-        for (const canvas of canvases) ctx.drawImage(canvas, 0, 0);
-        const { data } = ctx.getImageData(0, 0, width, height);
-        return Array.from({ length: width * height }, (_, i) => data[i * 4 + 3]);
-    });
+// Alpha values of the map canvases from `first` up to `last`, composited. The canvases are the map
+// (0), VOACAP (1), spots (2) and then the layers above the spots.
+function snapshot_canvases(page, first, last) {
+    return page.evaluate(
+        ([first, last]) => {
+            const canvases = [
+                ...document.querySelectorAll('[data-tour="map-canvas"] canvas'),
+            ].slice(first, last);
+            const { width, height } = canvases[0];
+            const scratch = document.createElement("canvas");
+            scratch.width = width;
+            scratch.height = height;
+            const ctx = scratch.getContext("2d", { willReadFrequently: true });
+            for (const canvas of canvases) ctx.drawImage(canvas, 0, 0);
+            const { data } = ctx.getImageData(0, 0, width, height);
+            return Array.from({ length: width * height }, (_, i) => data[i * 4 + 3]);
+        },
+        [first, last],
+    );
 }
 
-test("alerted spots animate while the other spots stay drawn", async ({ page }) => {
+function count_changed(frames) {
+    let changed = 0;
+    for (let i = 0; i < frames[0].length; i++) {
+        if (frames.some(frame => frame[i] !== frames[0][i])) changed++;
+    }
+    return changed;
+}
+
+test("alerted spots animate without redrawing the other spots", async ({ page }) => {
     await page.addInitScript(profile_store => {
         localStorage.setItem("profiles", JSON.stringify(profile_store));
     }, PROFILE_STORE);
@@ -44,20 +57,22 @@ test("alerted spots animate while the other spots stay drawn", async ({ page }) 
     await expect(page.locator('[data-tour="map-canvas"]')).toBeVisible();
     await expect(page.locator("tbody [data-spot-id]").first()).toBeVisible();
 
-    const frames = [];
+    const all_frames = [];
+    const spots_frames = [];
     for (let i = 0; i < 4; i++) {
         await page.waitForTimeout(250);
-        frames.push(await snapshot_spot_layers(page));
+        all_frames.push(await snapshot_canvases(page, 2));
+        spots_frames.push(await snapshot_canvases(page, 2, 3));
     }
 
-    const opaque = frames[0].filter(alpha => alpha > 0).length;
-    let changed = 0;
-    for (let i = 0; i < frames[0].length; i++) {
-        if (frames.some(frame => frame[i] !== frames[0][i])) changed++;
-    }
+    const opaque = all_frames[0].filter(alpha => alpha > 0).length;
+    const changed = count_changed(all_frames);
 
     // The dashed line of the alerted spot moves between frames...
     expect(changed).toBeGreaterThan(50);
     // ...while the five other spots (most of what is drawn) do not.
     expect(opaque - changed).toBeGreaterThan(changed);
+    // The spots canvas itself holds the other spots and is not redrawn by the animation.
+    expect(spots_frames[0].some(alpha => alpha > 0)).toBe(true);
+    expect(count_changed(spots_frames)).toBe(0);
 });
