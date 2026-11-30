@@ -54,6 +54,24 @@ class DXscapeAdapter:
     ROW = re.compile(r"^(.{12}) (\d{4}Z) (.{8}) (.{32})(.{1,})$")
     FOOTER = re.compile(r"^[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} UTC \d{4}$")
     JST_FOOTER = re.compile(r"^[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} JST \d{4}$")
+    # DXscape prints the last 8 characters of each frequency. From 1 GHz the leading digit is
+    # lost, and from 10 GHz the two leading digits are appended to the spotter instead.
+    CUT_FREQUENCY = re.compile(r"\d{6}\.\d")
+    SPOTTER_OVERFLOW = re.compile(r"(.*[A-Z])(\d{2})")
+    # Narrowband microwave segments in kHz. Whole allocations would also catch typos such as
+    # 249150.0 for 24915.0. The segments differ modulo 1 GHz, so at most one of them fits.
+    MICROWAVE_SEGMENTS = (
+        (1_296_000, 1_298_000),
+        (2_304_000, 2_306_000),
+        (2_320_000, 2_322_000),
+        (3_400_000, 3_410_000),
+        (5_760_000, 5_762_000),
+        (10_368_000, 10_370_000),
+        (10_489_500, 10_490_000),
+        (24_048_000, 24_050_000),
+        (47_088_000, 47_090_000),
+        (76_032_000, 76_034_000),
+    )
 
     def __init__(
         self,
@@ -102,6 +120,21 @@ class DXscapeAdapter:
         if not call or len(call) > 64 or any(character.isspace() for character in call):
             raise ValueError("Invalid DXscape callsign")
         return call
+
+    @classmethod
+    def _restore_frequency(cls, column: str, spotter: str) -> tuple[float, str]:
+        """Restore the leading digits of a cut frequency when it fits a microwave segment."""
+        frequency = float(column)
+        if not cls.CUT_FREQUENCY.fullmatch(column):
+            return frequency, spotter
+        overflow = cls.SPOTTER_OVERFLOW.fullmatch(spotter)
+        candidates = [(int(overflow[2]), overflow[1])] if overflow else []
+        candidates += [(gigahertz, spotter) for gigahertz in range(1, 10)]
+        for gigahertz, call in candidates:
+            restored = gigahertz * 1_000_000 + frequency
+            if any(start <= restored <= end for start, end in cls.MICROWAVE_SEGMENTS):
+                return restored, call
+        return frequency, spotter
 
     def _parse(self, body: bytes, now: float):
         try:
@@ -152,13 +185,13 @@ class DXscapeAdapter:
                 )
                 if candidate - footer > self.ROW_FUTURE_SKEW or footer - candidate > self.MAX_ROW_AGE:
                     continue
-                frequency = float(frequency.strip())
+                frequency, spotter = self._restore_frequency(frequency, self._callsign(spotter, strip_ssid=True))
                 if not math.isfinite(frequency) or frequency <= 0:
                     continue
                 spot = {
                     "time": spot_time,
                     "dx_callsign": self._callsign(dx, strip_ssid=False),
-                    "spotter_callsign": self._callsign(spotter, strip_ssid=True),
+                    "spotter_callsign": spotter,
                     "frequency": frequency,
                     "comment": comment.rstrip(),
                     "observed_at": candidate.timestamp(),
