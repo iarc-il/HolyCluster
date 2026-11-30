@@ -1239,14 +1239,87 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT\n  finalized_at AS \"Finalized time\",\n  service AS \"Service\",\n  spot_time AS \"Spot time\",\n  spotter_callsign AS \"Spotter\",\n  dx_callsign AS \"DX\",\n  frequency AS \"Frequency (stored unit)\",\n  comment AS \"Comment\"\nFROM spot_coverage_samples\nWHERE $__timeFilter(finalized_at)\n  AND service IN (${service:sqlstring})\n  AND direction = 'service_only'\nORDER BY finalized_at DESC, service, spot_time DESC, spotter_callsign, dx_callsign, frequency\nLIMIT 100"
+          "rawSql": "SELECT\n  finalized_at AS \"Finalized time\",\n  service AS \"Service\",\n  cause AS \"Cause\",\n  spot_time AS \"Spot time\",\n  spotter_callsign AS \"Spotter\",\n  dx_callsign AS \"DX\",\n  frequency AS \"Frequency (stored unit)\",\n  comment AS \"Comment\"\nFROM spot_coverage_samples\nWHERE $__timeFilter(finalized_at)\n  AND service IN (${service:sqlstring})\n  AND direction = 'service_only'\nORDER BY finalized_at DESC, service, spot_time DESC, spotter_callsign, dx_callsign, frequency\nLIMIT 100"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "noValue": "Unknown"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cause"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "invalid_band": {
+                        "text": "Dropped: invalid band",
+                        "index": 0
+                      },
+                      "invalid_callsign": {
+                        "text": "Dropped: invalid callsign",
+                        "index": 1
+                      },
+                      "geo_error": {
+                        "text": "Dropped: geolocation",
+                        "index": 2
+                      },
+                      "enrich_error": {
+                        "text": "Dropped: enrichment error",
+                        "index": 3
+                      },
+                      "south_pole": {
+                        "text": "Dropped: South Pole locator",
+                        "index": 4
+                      },
+                      "persist_error": {
+                        "text": "Dropped: persistence error",
+                        "index": 5
+                      },
+                      "banned": {
+                        "text": "Dropped: banned spotter",
+                        "index": 6
+                      },
+                      "multiple_drops": {
+                        "text": "Multiple drop reasons",
+                        "index": 7
+                      },
+                      "pipeline_gap": {
+                        "text": "Pipeline gap",
+                        "index": 8
+                      },
+                      "web_only": {
+                        "text": "Web-only (DX Summit)",
+                        "index": 9
+                      },
+                      "not_observed": {
+                        "text": "Not observed at pipeline",
+                        "index": 10
+                      }
+                    }
+                  },
+                  {
+                    "type": "special",
+                    "options": {
+                      "match": "null",
+                      "result": {
+                        "text": "Not recorded",
+                        "index": 11
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "showHeader": true,

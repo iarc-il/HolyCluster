@@ -59,6 +59,32 @@ class MonitoringConfigTests(unittest.TestCase):
         }
         self.assertEqual(shown, set(SERVICE_ONLY_CAUSES))
 
+    def test_missed_spot_examples_show_their_cause(self):
+        dashboard = json.loads((MONITORING / "grafana/dashboards/spot-coverage.json").read_text())
+        panels = {panel["title"]: panel for panel in dashboard["panels"]}
+        examples = panels["Spots we missed — examples"]
+        self.assertIn('cause AS "Cause"', examples["targets"][0]["rawSql"])
+        summary = panels["Spots we missed — selected range"]
+        labels = {
+            causes[0]: summary["transformations"][2]["options"]["renameByName"][f"Value #{target['refId']}"]
+            for target in summary["targets"]
+            for causes in [re.findall(r'cause="([^"]+)"', target["expr"])]
+            if len(causes) == 1
+        }
+        (override,) = [
+            override
+            for override in examples["fieldConfig"]["overrides"]
+            if override["matcher"] == {"id": "byName", "options": "Cause"}
+        ]
+        mappings = override["properties"][0]["value"]
+        shown = {
+            value: option["text"]
+            for mapping in mappings
+            if mapping["type"] == "value"
+            for value, option in mapping["options"].items()
+        }
+        self.assertEqual(shown, {cause: labels[cause] for cause in SERVICE_ONLY_CAUSES})
+
     def test_dashboards_use_dynamic_navigation(self):
         dashboards = [json.loads(path.read_text()) for path in (MONITORING / "grafana/dashboards").glob("*.json")]
 
