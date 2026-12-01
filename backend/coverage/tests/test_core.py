@@ -111,6 +111,17 @@ class MatcherTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.count("dxscape", "matched"), len(markers))
         self.assertEqual(self.count("dxscape", "service_only"), 0)
 
+    async def test_spotter_matches_on_its_base_call(self):
+        # DXdata drops the spotter's portable prefix or suffix, and some nodes cut spotters to 8 characters.
+        cases = (("UD6AOP/0", "UD6AOP"), ("J6/8P5KH", "8P5KH"), ("SP8QC/P", "SP8QC"), ("LZ1001SWL", "LZ1001SW"))
+        for index, (telnet, service) in enumerate(cases):
+            spot = {**SPOT, "dx_callsign": f"4X{index}AA"}
+            await self.matcher.observe("holy", {**spot, "spotter_callsign": telnet}, 60)
+            await self.matcher.observe("dxdata", {**spot, "spotter_callsign": service}, 61)
+        await self.matcher.finalize(130)
+        self.assertEqual(self.count("dxdata", "matched"), len(cases))
+        self.assertEqual(self.count("dxdata", "service_only"), 0)
+
     async def test_frequency_rounding_differences_still_match(self):
         pairs = ((7076.17, "7076.1"), (7076.6, 7076.5), (1830.45, 1830.4), (7076.25, 7076.3))
         for index, (ours, theirs) in enumerate(pairs):

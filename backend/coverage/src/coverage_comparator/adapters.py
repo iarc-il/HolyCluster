@@ -26,6 +26,9 @@ def identity(spot: dict, frequency_offset: int = 0) -> str:
             raise ValueError(f"Invalid identity field: {field}")
     dx = str(spot["dx_callsign"]).strip().upper()
     spotter = SPOTTER_MARKERS.sub("", str(spot["spotter_callsign"]).strip().upper())
+    # DXdata drops the spotter's portable prefix or suffix (UD6AOP/0 as UD6AOP), and some nodes cut
+    # spotters to 8 characters (LZ1001SWL as LZ1001SW), so match on the base call's first 8 characters.
+    spotter = max(spotter.split("/"), key=len)[:8]
     frequency = float(spot["frequency"])
     if not dx or not spotter or not math.isfinite(frequency) or frequency <= 0:
         raise ValueError("Invalid normalized identity")
