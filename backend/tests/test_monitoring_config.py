@@ -85,6 +85,16 @@ class MonitoringConfigTests(unittest.TestCase):
         }
         self.assertEqual(shown, {cause: labels[cause] for cause in SERVICE_ONLY_CAUSES})
 
+    def test_missed_spot_examples_show_only_real_problems(self):
+        dashboard = json.loads((MONITORING / "grafana/dashboards/spot-coverage.json").read_text())
+        panels = {panel["title"]: panel for panel in dashboard["panels"]}
+        sql = panels["Spots we missed — examples"]["targets"][0]["rawSql"]
+        causes = re.search(r"\bcause IN \(([^)]*)\)", sql)
+        self.assertIsNotNone(causes, "Missed spot examples must filter by cause")
+        # Banned spotters, web-only spots and malformed spots are expected drops, not problems.
+        expected = {"banned", "web_only", "invalid_band", "invalid_callsign", "geo_error"}
+        self.assertEqual(set(re.findall(r"'(\w+)'", causes.group(1))), set(SERVICE_ONLY_CAUSES) - expected)
+
     def test_dashboards_use_dynamic_navigation(self):
         dashboards = [json.loads(path.read_text()) for path in (MONITORING / "grafana/dashboards").glob("*.json")]
 

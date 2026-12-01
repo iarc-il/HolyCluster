@@ -1218,7 +1218,7 @@
       "id": 12,
       "title": "Spots we missed \u2014 examples",
       "type": "table",
-      "description": "Bounded sample, not complete counts. Uses the postgres-coverage datasource and bounded spot_coverage_samples table. Latest 100 retained examples in the selected finalization-time range. Sampling and retention mean these rows cannot reproduce metric totals. Frequency is shown in the stored unit.",
+      "description": "Only spots that point to a real problem: not observed at the pipeline, a pipeline gap, an enrichment or persistence error, a South Pole drop, or conflicting drop reasons. Expected drops (banned spotter, web-only, invalid band or callsign, geolocation) are hidden. Bounded sample, not complete counts. Uses the postgres-coverage datasource and bounded spot_coverage_samples table. Latest 100 retained examples in the selected finalization-time range. Sampling and retention mean these rows cannot reproduce metric totals. Frequency is shown in the stored unit.",
       "gridPos": {
         "h": 9,
         "w": 12,
@@ -1239,7 +1239,7 @@
           "format": "table",
           "rawQuery": true,
           "editorMode": "code",
-          "rawSql": "SELECT\n  finalized_at AS \"Finalized time\",\n  service AS \"Service\",\n  cause AS \"Cause\",\n  spot_time AS \"Spot time\",\n  spotter_callsign AS \"Spotter\",\n  dx_callsign AS \"DX\",\n  frequency AS \"Frequency (stored unit)\",\n  comment AS \"Comment\"\nFROM spot_coverage_samples\nWHERE $__timeFilter(finalized_at)\n  AND service IN (${service:sqlstring})\n  AND direction = 'service_only'\nORDER BY finalized_at DESC, service, spot_time DESC, spotter_callsign, dx_callsign, frequency\nLIMIT 100"
+          "rawSql": "SELECT\n  finalized_at AS \"Finalized time\",\n  service AS \"Service\",\n  cause AS \"Cause\",\n  spot_time AS \"Spot time\",\n  spotter_callsign AS \"Spotter\",\n  dx_callsign AS \"DX\",\n  frequency AS \"Frequency (stored unit)\",\n  comment AS \"Comment\"\nFROM spot_coverage_samples\nWHERE $__timeFilter(finalized_at)\n  AND service IN (${service:sqlstring})\n  AND direction = 'service_only'\n  AND cause IN ('not_observed', 'pipeline_gap', 'enrich_error', 'persist_error', 'south_pole', 'multiple_drops')\nORDER BY finalized_at DESC, service, spot_time DESC, spotter_callsign, dx_callsign, frequency\nLIMIT 100"
         }
       ],
       "fieldConfig": {
