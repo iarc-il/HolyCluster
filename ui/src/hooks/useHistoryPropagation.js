@@ -5,7 +5,7 @@ import {
     get_version,
     subscribe,
 } from "@/utils/propagation_cache_db.jsx";
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 // Matches the cache eviction cutoff in propagation_cache_db.jsx — no point
 // buffering data that would just be evicted the moment it lands.
@@ -21,6 +21,24 @@ function snap_to_bucket_end(ms) {
     return Math.ceil(ms / BUCKET_MS) * BUCKET_MS;
 }
 
+function is_same_snapshot(left, right) {
+    if (left.is_complete !== right.is_complete) return false;
+    const a = left.propagation_history;
+    const b = right.propagation_history;
+    if (a === b) return true;
+    if (!a || !b || a.start_time !== b.start_time || a.end_time !== b.end_time) return false;
+    return Object.keys({ ...a.metrics, ...b.metrics }).every(metric => {
+        const x = a.metrics[metric] ?? [];
+        const y = b.metrics[metric] ?? [];
+        return (
+            x.length === y.length &&
+            x.every(
+                (sample, i) => sample.timestamp === y[i].timestamp && sample.value === y[i].value,
+            )
+        );
+    });
+}
+
 export default function useHistoryPropagation(startTime, endTime) {
     const { send, subscribe: subscribe_ws, wait_for_open, readyState } = useWs();
     const { now_ms } = useServerClock();
@@ -32,12 +50,29 @@ export default function useHistoryPropagation(startTime, endTime) {
     const start_ms = startTime ? startTime.getTime() : null;
     const end_ms = endTime ? endTime.getTime() : null;
 
-    const version = useSyncExternalStore(subscribe, get_version);
-    const snapshot = useMemo(() => {
+    // Prefetched buckets outside the range bump the store version too. Subscribe
+    // to the range snapshot itself (stable identity while nothing in range
+    // changed) so React skips the render, instead of re-rendering the whole
+    // REST data provider tree per landing.
+    const snapshot_cache_ref = useRef({
+        version: -1,
+        start_ms: null,
+        end_ms: null,
+        snapshot: EMPTY_SNAPSHOT,
+    });
+    const get_snapshot = useCallback(() => {
         if (start_ms === null || end_ms === null) return EMPTY_SNAPSHOT;
-        return get_propagation(start_ms, end_ms);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [version, start_ms, end_ms]);
+        const cache = snapshot_cache_ref.current;
+        const version = get_version();
+        if (cache.version === version && cache.start_ms === start_ms && cache.end_ms === end_ms) {
+            return cache.snapshot;
+        }
+        const next = get_propagation(start_ms, end_ms);
+        const snapshot = is_same_snapshot(cache.snapshot, next) ? cache.snapshot : next;
+        snapshot_cache_ref.current = { version, start_ms, end_ms, snapshot };
+        return snapshot;
+    }, [start_ms, end_ms]);
+    const snapshot = useSyncExternalStore(subscribe, get_snapshot);
 
     const ensure_loaded = useCallback(
         (s, e, signal) =>
