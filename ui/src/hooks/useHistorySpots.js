@@ -1,6 +1,6 @@
 import { ReadyState, useServerClock, useWs } from "@/hooks/useWs";
 import { ensure_spots_loaded, get_spots, get_version, subscribe } from "@/utils/spot_cache_db.jsx";
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 // Matches the cache eviction cutoff in spot_cache_db.jsx — no point buffering
 // data that would just be evicted the moment it lands.
@@ -18,29 +18,34 @@ export default function useHistorySpots(startTime, endTime, window_size_ms, step
     const start_ms = startTime ? startTime.getTime() : null;
     const end_ms = endTime ? endTime.getTime() : null;
 
-    // Reactive sync read: version is a cheap primitive from the store, so
-    // useSyncExternalStore is happy; the actual (non-trivial) snapshot
-    // computation is memoized off it instead of recomputed every render.
-    const version = useSyncExternalStore(subscribe, get_version);
-    const previous_snapshot_ref = useRef(EMPTY_SNAPSHOT);
-    const snapshot = useMemo(() => {
+    // The store notifies on every landed window, including prefetched ones far
+    // outside the selected range. Subscribing to the range snapshot itself
+    // (stable identity while nothing in range changed) lets React skip the
+    // render entirely, instead of re-rendering the provider tree per landing.
+    const snapshot_cache_ref = useRef({
+        version: -1,
+        start_ms: null,
+        end_ms: null,
+        snapshot: EMPTY_SNAPSHOT,
+    });
+    const get_snapshot = useCallback(() => {
+        const cache = snapshot_cache_ref.current;
         if (start_ms === null || end_ms === null) return EMPTY_SNAPSHOT;
+        const version = get_version();
+        if (cache.version === version && cache.start_ms === start_ms && cache.end_ms === end_ms) {
+            return cache.snapshot;
+        }
         const next = get_spots(start_ms, end_ms);
-        // Prefetched windows outside the range bump the version too; keep the
-        // previous identity when nothing in this range changed so consumers
-        // (the map overlay) don't redraw for nothing.
-        const previous = previous_snapshot_ref.current;
-        if (
+        const previous = cache.snapshot;
+        const same =
             previous.is_complete === next.is_complete &&
             previous.spots.length === next.spots.length &&
-            previous.spots.every((spot, i) => spot === next.spots[i])
-        ) {
-            return previous;
-        }
-        previous_snapshot_ref.current = next;
-        return next;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [version, start_ms, end_ms]);
+            previous.spots.every((spot, i) => spot === next.spots[i]);
+        const snapshot = same ? previous : next;
+        snapshot_cache_ref.current = { version, start_ms, end_ms, snapshot };
+        return snapshot;
+    }, [start_ms, end_ms]);
+    const snapshot = useSyncExternalStore(subscribe, get_snapshot);
 
     const ensure_loaded = useCallback(
         (s, e, signal) => ensure_spots_loaded(send, subscribe_ws, wait_for_open, s, e, signal),
