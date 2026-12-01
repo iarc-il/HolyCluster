@@ -83,7 +83,7 @@ export function draw_shadow_layer(dims, projection, render_state_ref, canvas_ref
     canvas_refs.shadow_render_state_ref.current = next_state;
 }
 
-function draw_layer_spots(ctx, dims, projection, render_state_ref, canvas_refs, layer) {
+function draw_layer_spots(ctx, dims, projection, render_state_ref, canvas_refs, layer, fast) {
     const rs = render_state_ref.current;
     draw_spots(
         ctx,
@@ -102,12 +102,20 @@ function draw_layer_spots(ctx, dims, projection, render_state_ref, canvas_refs, 
         rs.rotator_target_azimuth,
         canvas_refs.missing_flash_phase_ref.current,
         layer,
+        fast,
     );
 }
 
 // The alerted spots live on their own canvas above the spots canvas, so the
 // animation only has to redraw them.
-export function draw_alert_layer(dims, projection, render_state_ref, canvas_refs, profile_label) {
+export function draw_alert_layer(
+    dims,
+    projection,
+    render_state_ref,
+    canvas_refs,
+    profile_label,
+    fast = false,
+) {
     const alert_canvas = canvas_refs.alert_canvas_ref.current;
     if (!alert_canvas) return;
     const ctx = alert_canvas.getContext("2d");
@@ -115,7 +123,7 @@ export function draw_alert_layer(dims, projection, render_state_ref, canvas_refs
     if (!render_state_ref.current.spots.some(is_animated_spot)) return;
     with_dpr(ctx, () => {
         profile_map(profile_label, () => {
-            draw_layer_spots(ctx, dims, projection, render_state_ref, canvas_refs, "alert");
+            draw_layer_spots(ctx, dims, projection, render_state_ref, canvas_refs, "alert", fast);
         });
     });
 }
@@ -217,12 +225,20 @@ export function do_redraw(
             ctx.clearRect(0, 0, spots_canvas.width, spots_canvas.height);
             with_dpr(ctx, () => {
                 profile_map("draw_spots", () => {
-                    draw_layer_spots(ctx, dims, projection, render_state_ref, canvas_refs, "base");
+                    draw_layer_spots(
+                        ctx,
+                        dims,
+                        projection,
+                        render_state_ref,
+                        canvas_refs,
+                        "base",
+                        fast,
+                    );
                 });
             });
         }
 
-        draw_alert_layer(dims, projection, render_state_ref, canvas_refs, "draw_spots.alert");
+        draw_alert_layer(dims, projection, render_state_ref, canvas_refs, "draw_spots.alert", fast);
 
         const top_canvas = canvas_refs.top_canvas_ref.current;
         if (top_canvas) {
@@ -230,7 +246,15 @@ export function do_redraw(
             ctx.clearRect(0, 0, top_canvas.width, top_canvas.height);
             with_dpr(ctx, () => {
                 profile_map("draw_spots.top", () => {
-                    draw_layer_spots(ctx, dims, projection, render_state_ref, canvas_refs, "top");
+                    draw_layer_spots(
+                        ctx,
+                        dims,
+                        projection,
+                        render_state_ref,
+                        canvas_refs,
+                        "top",
+                        fast,
+                    );
                 });
                 profile_map(fast ? "draw_zone_labels.fast" : "draw_zone_labels", () => {
                     draw_zone_labels(

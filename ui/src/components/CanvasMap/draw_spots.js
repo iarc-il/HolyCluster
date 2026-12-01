@@ -25,6 +25,8 @@ export function make_visibility_check(projection) {
     return point => d3.geoDistance(center, point) <= Math.PI / 2;
 }
 
+// Spot arcs are drawn at this projection precision while a gesture is in progress.
+const FAST_PRECISION = 3;
 const DEG = Math.PI / 180;
 // Pixels beyond the clip circle that a spot can still reach (stroke width, markers).
 const CULL_MARGIN_PX = 30;
@@ -293,7 +295,13 @@ export function draw_spots(
     rotator_target_azimuth,
     missing_flash_phase,
     layer,
+    fast = false,
 ) {
+    const saved_precision = projection.precision();
+    if (fast) projection.precision(FAST_PRECISION);
+    const restore_precision = () => {
+        if (fast) projection.precision(saved_precision);
+    };
     const path_generator = d3.geoPath().projection(projection).context(context);
     const is_visible = is_globe ? make_visibility_check(projection) : () => true;
 
@@ -365,6 +373,7 @@ export function draw_spots(
 
     if (layer !== "top") {
         context.restore();
+        restore_precision();
         return;
     }
 
@@ -393,4 +402,5 @@ export function draw_spots(
     }
 
     context.restore();
+    restore_precision();
 }
