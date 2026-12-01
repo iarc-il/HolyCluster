@@ -19,6 +19,10 @@ const reconnect_options = {
 
 export function WsProvider({ children }) {
     const [connection_generation, set_connection_generation] = useState(0);
+    const [subscriber_failure, set_subscriber_failure] = useState(null);
+    // Non-update subscriber failures must reach the React error boundary, as they
+    // did when these messages were dispatched from an effect.
+    if (subscriber_failure) throw subscriber_failure.error;
     const [spot_socket_epochs, set_spot_socket_epochs] = useState({});
     const spot_socket_epochs_ref = useRef({});
     const catserver_version_ref = useRef(null);
@@ -96,7 +100,11 @@ export function WsProvider({ children }) {
                 }
                 if (!message?.type) return;
                 if (message.type !== "update") {
-                    dispatch(message);
+                    try {
+                        dispatch(message);
+                    } catch (error) {
+                        set_subscriber_failure({ error });
+                    }
                     return;
                 }
                 try {
