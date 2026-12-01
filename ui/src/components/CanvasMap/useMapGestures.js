@@ -259,7 +259,16 @@ export function useMapGestures({
         }
 
         function finalize_drag() {
-            do_redraw(dims, projection_ref, render_state_ref, canvas_refs);
+            // A new location makes the React redraw effect draw the final frame, so only
+            // draw here when it will not fire.
+            const [center_lon, center_lat] =
+                render_state_ref.current.map_controls.location.location;
+            const location_changes =
+                current_rot != null &&
+                (-current_rot[0] !== center_lon || -current_rot[1] !== center_lat);
+            if (!location_changes) {
+                do_redraw(dims, projection_ref, render_state_ref, canvas_refs);
+            }
             if (current_rot != null) {
                 const final_lon = -current_rot[0];
                 const final_lat = -current_rot[1];
