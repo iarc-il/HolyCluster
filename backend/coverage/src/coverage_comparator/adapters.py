@@ -8,7 +8,7 @@ SERVICES = ("dxsummit", "dxheat", "dxwatch", "dxdata", "hamqth", "dxscape")
 SOURCES = ("holy", *SERVICES)
 IDENTITY_FIELDS = ("time", "dx_callsign", "frequency", "spotter_callsign")
 MATCH_FIELDS = ("dx_callsign", "frequency", "spotter_callsign")
-# SSIDs, RBN skimmer (-#) and DX Summit web (-@) markers are not part of the callsign.
+# SSIDs, DXscape relay (-#) and DX Summit web (-@) markers are not part of the callsign.
 SPOTTER_MARKERS = re.compile(r"(?:\s*-(?:\d+|#|@))+$")
 
 
