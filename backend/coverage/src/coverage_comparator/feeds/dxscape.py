@@ -54,12 +54,13 @@ class DXscapeAdapter:
     ROW = re.compile(r"^(.{12}) (\d{4}Z) (.{8}) (.{32})(.{1,})$")
     FOOTER = re.compile(r"^[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} UTC \d{4}$")
     JST_FOOTER = re.compile(r"^[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} JST \d{4}$")
-    # DXscape prints the last 8 characters of each frequency. From 1 GHz the leading digit is
-    # lost. From 10 GHz either the two leading digits are appended to the spotter, or the
-    # frequency is printed in tens of kHz without its leading digit, e.g. 036895.9 for 10368959.
-    # Only the 10 GHz band keeps a leading zero in that form, so only it can be told apart.
+    # DXscape prints the last 8 characters of each frequency. The cut leading digits are either
+    # appended to the spotter or lost. From 10 GHz the frequency may instead be printed in tens of
+    # kHz without its leading digit, e.g. 036895.9 for 10368959. Only the 10 GHz band keeps a
+    # leading zero in that form, so only it can be told apart.
     CUT_FREQUENCY = re.compile(r"\d{6}\.\d")
-    SPOTTER_OVERFLOW = re.compile(r"(.*[A-Z])(\d{2})")
+    # Callsigns end in a letter, so digits after the last letter are the cut leading digits.
+    SPOTTER_OVERFLOW = re.compile(r"(.*[A-Z])(\d{1,2})")
     # Narrowband microwave segments in kHz. Whole allocations would also catch typos such as
     # 249150.0 for 24915.0. The segments differ modulo 1 GHz, so at most one of them fits.
     MICROWAVE_SEGMENTS = (
@@ -125,13 +126,14 @@ class DXscapeAdapter:
 
     @classmethod
     def _restore_frequency(cls, column: str, spotter: str) -> tuple[float, str]:
-        """Restore the leading digits of a cut frequency when it fits a microwave segment."""
+        """Restore the leading digits of a cut frequency from the spotter, or a microwave segment."""
         frequency = float(column)
         if not cls.CUT_FREQUENCY.fullmatch(column):
             return frequency, spotter
         overflow = cls.SPOTTER_OVERFLOW.fullmatch(spotter)
-        candidates = [(int(overflow[2]) * 1_000_000 + frequency, overflow[1])] if overflow else []
-        candidates += [(digit * 1_000_000 + frequency, spotter) for digit in range(1, 10)]
+        if overflow:
+            return round(int(overflow[2]) * 1_000_000 + frequency, 1), overflow[1]
+        candidates = [(digit * 1_000_000 + frequency, spotter) for digit in range(1, 10)]
         if column.startswith("0"):
             candidates.append(((1_000_000 + frequency) * 10, spotter))
         for restored, call in candidates:
