@@ -72,11 +72,7 @@ export function WsProvider({ children }) {
         }
     }, []);
 
-    const {
-        sendJsonMessage: send_unified_message,
-        readyState: unified_ready_state,
-        lastJsonMessage: unified_message,
-    } = useWebSocket(
+    const { sendJsonMessage: send_unified_message, readyState: unified_ready_state } = useWebSocket(
         `${WS_BASE_URL}/ws${connection_generation ? `?resume=${connection_generation}` : ""}`,
         {
             ...reconnect_options,
@@ -85,6 +81,12 @@ export function WsProvider({ children }) {
                 close_spot_socket("unified");
                 catserver_version_ref.current = null;
             },
+            // Every message is dispatched here, straight to the subscribers.
+            // The library would otherwise also store each one as a state value
+            // and flushSync a render of this provider (and every useWs consumer)
+            // per message, which made every history prefetch response re-render
+            // the whole tree.
+            filter: () => false,
             onMessage: event => {
                 let message;
                 try {
@@ -92,14 +94,17 @@ export function WsProvider({ children }) {
                 } catch {
                     return;
                 }
-                if (message?.type === "update") {
-                    try {
-                        dispatch(message);
-                    } catch (error) {
-                        // The old parse catch also swallowed subscriber failures.
-                        // Keep callback behavior unchanged, but report the failure.
-                        captureException(error);
-                    }
+                if (!message?.type) return;
+                if (message.type !== "update") {
+                    dispatch(message);
+                    return;
+                }
+                try {
+                    dispatch(message);
+                } catch (error) {
+                    // The old parse catch also swallowed subscriber failures.
+                    // Keep callback behavior unchanged, but report the failure.
+                    captureException(error);
                 }
             },
         },
@@ -133,11 +138,6 @@ export function WsProvider({ children }) {
                 break;
         }
     }, [readyState]);
-
-    useEffect(() => {
-        if (!unified_message?.type || unified_message.type === "update") return;
-        dispatch(unified_message);
-    }, [dispatch, unified_message]);
 
     const subscribe = useCallback((type, handler) => {
         const handlers = subscribers_ref.current.get(type) || [];

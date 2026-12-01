@@ -9,7 +9,6 @@ const websocket_mock = vi.hoisted(() => {
         const path = url.startsWith("/") ? url : new URL(url).pathname;
         if (!connections.has(path)) {
             connections.set(path, {
-                lastJsonMessage: null,
                 readyState: ReadyState.CONNECTING,
                 sendJsonMessage: vi.fn(),
                 options: null,
@@ -63,7 +62,11 @@ function render_provider(messages = []) {
 
 function receive(view, message) {
     act(() => {
-        websocket_mock.connection_for("/ws").lastJsonMessage = message;
+        if (message !== null) {
+            websocket_mock
+                .connection_for("/ws")
+                .options.onMessage({ data: JSON.stringify(message) });
+        }
         view.rerender(
             <WsProvider>
                 <TestConsumer messages={view.messages} />
@@ -189,7 +192,7 @@ describe("WebSocket transport", () => {
             connection.options.onMessage?.({ data: JSON.stringify(handoff) });
             connection.options.onClose();
         });
-        receive(view, handoff);
+        receive(view, null);
 
         expect(view.messages.filter(message => message.type === "update")).toEqual([handoff]);
     });
