@@ -9,8 +9,9 @@ import fakeredis.aioredis
 from prometheus_client import start_http_server
 from redis.exceptions import RedisError
 
-from coverage_comparator.adapters import SERVICES
+from coverage_comparator.adapters import ENABLED_SERVICES
 from coverage_comparator.main import METRICS_PORT, default_adapters, main, release_lease, run, run_with_database
+from coverage_comparator.matcher import Matcher
 from coverage_comparator.samples import DisabledSampleSink
 
 
@@ -35,7 +36,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             valkey_effective_port=6379,
             valkey_db="0",
         )
-        adapters = tuple(IdleAdapter(service) for service in SERVICES)
+        adapters = tuple(IdleAdapter(service) for service in ENABLED_SERVICES)
         handlers = {}
         servers = []
         ready = asyncio.Event()
@@ -55,6 +56,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch("coverage_comparator.main.Redis", return_value=redis),
             patch("coverage_comparator.main.start_http_server", side_effect=start_server),
+            patch("coverage_comparator.main.Matcher", wraps=Matcher) as matcher,
             patch.object(
                 loop, "add_signal_handler", side_effect=lambda sig, callback: handlers.update({sig: callback})
             ),
@@ -71,6 +73,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                 handlers[signal.SIGTERM]()
                 await asyncio.wait_for(task, timeout=5)
                 self.assertFalse(servers[0].socket.fileno() >= 0)
+                self.assertEqual(matcher.call_args.kwargs["services"], ENABLED_SERVICES)
             finally:
                 if not task.done():
                     task.cancel()
@@ -106,7 +109,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             patch.object(loop, "remove_signal_handler"),
         ):
             task = asyncio.create_task(
-                run(settings, tuple(IdleAdapter(service) for service in SERVICES), DisabledSampleSink())
+                run(settings, tuple(IdleAdapter(service) for service in ENABLED_SERVICES), DisabledSampleSink())
             )
             await asyncio.wait_for(handlers_ready.wait(), timeout=1)
             handlers[signal.SIGTERM]()
@@ -128,10 +131,13 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
 
         lease.release.assert_awaited_once_with()
 
-    def test_default_adapters_match_services(self):
-        adapters = default_adapters()
-        self.assertEqual(tuple(adapter.service for adapter in adapters), SERVICES)
-        self.assertEqual(len({adapter.service for adapter in adapters}), len(SERVICES))
+    def test_default_adapters_match_enabled_services(self):
+        services = tuple(adapter.service for adapter in default_adapters())
+        self.assertEqual(services, ENABLED_SERVICES)
+        self.assertEqual(len(set(services)), len(services))
+
+    def test_dxdata_is_not_read(self):
+        self.assertNotIn("dxdata", [adapter.service for adapter in default_adapters()])
 
 
 class DatabaseRuntimeTests(unittest.IsolatedAsyncioTestCase):

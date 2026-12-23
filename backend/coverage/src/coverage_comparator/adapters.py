@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import Protocol
 
 SERVICES = ("dxsummit", "dxheat", "dxwatch", "dxdata", "hamqth", "dxscape")
+# The dxdata.io operator asked us to stop reading it. Contact them before enabling it again.
+ENABLED_SERVICES = tuple(service for service in SERVICES if service != "dxdata")
 SOURCES = ("holy", *SERVICES)
 IDENTITY_FIELDS = ("time", "dx_callsign", "frequency", "spotter_callsign")
 MATCH_FIELDS = ("dx_callsign", "frequency", "spotter_callsign")

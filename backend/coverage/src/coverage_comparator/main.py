@@ -12,9 +12,8 @@ from shared.logging import LogFilePolicy, add_bounded_file_sink
 from shared.telemetry import initialize_sentry
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from .adapters import SERVICES, Adapter
+from .adapters import ENABLED_SERVICES, Adapter
 from .consumer import HolyConsumer, PipelineConsumer
-from .feeds.dxdata import DXDataAdapter
 from .feeds.dxheat import DXHeatAdapter
 from .feeds.dxscape import DXscapeAdapter
 from .feeds.dxsummit import DXSummitAdapter
@@ -35,7 +34,6 @@ def default_adapters() -> tuple[Adapter, ...]:
         DXSummitAdapter(),
         DXHeatAdapter(),
         DXWatchAdapter(),
-        DXDataAdapter(),
         HamQTHAdapter(),
         DXscapeAdapter(),
     )
@@ -59,8 +57,8 @@ async def release_lease(lease):
 async def run(settings: Settings, adapters: tuple[Adapter, ...], sink: SampleSink | None = None):
     if sink is None:
         raise ValueError("Coverage needs a SampleSink")
-    if {adapter.service for adapter in adapters} != set(SERVICES) or len(adapters) != len(SERVICES):
-        raise ValueError("Coverage needs one adapter for each service")
+    if {adapter.service for adapter in adapters} != set(ENABLED_SERVICES) or len(adapters) != len(ENABLED_SERVICES):
+        raise ValueError("Coverage needs one adapter for each enabled service")
     registry = CollectorRegistry()
     metrics = Metrics(registry)
     server, thread = start_http_server(METRICS_PORT, registry=registry)
@@ -81,7 +79,7 @@ async def run(settings: Settings, adapters: tuple[Adapter, ...], sink: SampleSin
             if not await lease.acquire():
                 raise RuntimeError("A coverage comparator is already active")
             try:
-                matcher = Matcher(redis, metrics, sink)
+                matcher = Matcher(redis, metrics, sink, services=ENABLED_SERVICES)
                 await matcher.restart(time.time())
                 async with asyncio.TaskGroup() as group:
                     tasks = [
