@@ -1,1 +1,2 @@
-FIREFOX_USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
+# Tells operators who sends the requests and how to reach us.
+USER_AGENT = "HolyCluster (+https://holycluster.iarc.org; holycluster@iarc.org)"

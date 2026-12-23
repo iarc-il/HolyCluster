@@ -1,0 +1,67 @@
+[
+ {
+  "info": "58 LP",
+  "dx_country": "Belgium",
+  "de_latitude": -41.28,
+  "dx_latitude": 50.7,
+  "dx_longitude": -4.85,
+  "de_call": "ZL2UO-@",
+  "frequency": 14220.0,
+  "time": "2026-12-23T08:31:58",
+  "dx_call": "ON4AEO",
+  "de_longitude": -174.78,
+  "id": 69043607
+ },
+ {
+  "info": "FT8",
+  "dx_country": "Belgium",
+  "de_latitude": 37.25,
+  "dx_latitude": 50.7,
+  "dx_longitude": -4.85,
+  "de_call": "EA7JTP-@",
+  "frequency": 7076.2,
+  "time": "2026-12-23T08:30:18",
+  "dx_call": "ON5UN",
+  "de_longitude": 4.68,
+  "id": 69043606
+ },
+ {
+  "info": "CW CQ DX",
+  "dx_country": "France",
+  "de_latitude": 32.03,
+  "dx_latitude": 46.0,
+  "dx_longitude": -2.0,
+  "de_call": "BA4UBL-@",
+  "frequency": 14018.99,
+  "time": "2026-12-23T08:30:16",
+  "dx_call": "F5IN",
+  "de_longitude": -118.78,
+  "id": 69043605
+ },
+ {
+  "info": "FT8",
+  "dx_country": "Japan",
+  "de_latitude": 56.82,
+  "dx_latitude": 33.57,
+  "dx_longitude": -133.53,
+  "de_call": "MM0HVU-@",
+  "frequency": 7074.4,
+  "time": "2026-12-23T08:27:30",
+  "dx_call": "JA5AUC",
+  "de_longitude": 4.18,
+  "id": 69043604
+ },
+ {
+  "info": "CQ CQ",
+  "dx_country": "Ireland",
+  "de_latitude": 52.77,
+  "dx_latitude": 53.13,
+  "dx_longitude": 8.02,
+  "de_call": "G0NVD-@",
+  "frequency": 3799.0,
+  "time": "2026-12-23T08:26:40",
+  "dx_call": "EI9HW",
+  "de_longitude": 1.47,
+  "id": 69043603
+ }
+]

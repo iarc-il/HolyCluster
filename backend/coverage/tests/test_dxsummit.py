@@ -1,6 +1,7 @@
 import json
 import unittest
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from coverage_comparator.adapters import identity
@@ -52,7 +53,9 @@ class Session:
 class DXSummitTests(unittest.IsolatedAsyncioTestCase):
     def adapter(self, *payloads, **kwargs):
         session = Session(*payloads)
-        return DXSummitAdapter(session=session, clock=lambda: 1800000000, **kwargs), session
+        return DXSummitAdapter(
+            guard=SimpleNamespace(aiohttp_session=lambda: session), clock=lambda: 1800000000, **kwargs
+        ), session
 
     def test_normalization_and_identity(self):
         _, spot = DXSummitAdapter._normalize(record(1))
@@ -123,7 +126,6 @@ class DXSummitTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(request["params"]["from_time"], int(adapter._normalize(record(2))[1]["observed_at"]) - 120)
         self.assertEqual(request["params"]["to_time"], 1800000001)
         self.assertEqual(request["params"]["limit"], 1000)
-        self.assertIn("Firefox/", request["headers"]["User-Agent"])
         self.assertLess(request["timeout"].total, adapter.poll_interval)
 
     async def test_invalid_record_rejects_whole_poll_without_cursor_change(self):
@@ -231,18 +233,11 @@ class DXSummitTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(snapshot.recoverable)
         self.assertIsNone(adapter._cursor)
 
-    async def test_owned_session_close_is_idempotent(self):
-        session = Session([record(1)])
-        with patch("coverage_comparator.feeds.dxsummit.aiohttp.ClientSession", return_value=session):
-            adapter = DXSummitAdapter()
-            await adapter.poll()
-            await adapter.close()
-            await adapter.close()
+    async def test_close_is_idempotent(self):
+        adapter, session = self.adapter([record(1)])
+        await adapter.poll()
+        await adapter.close()
+        await adapter.close()
         session.close.assert_awaited_once()
         with self.assertRaises(RuntimeError):
             await adapter.poll()
-
-    async def test_borrowed_session_is_not_closed(self):
-        adapter, session = self.adapter()
-        await adapter.close()
-        session.close.assert_not_awaited()

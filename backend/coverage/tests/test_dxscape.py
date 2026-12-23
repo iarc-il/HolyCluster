@@ -1,5 +1,6 @@
 import unittest
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import httpx
 
@@ -36,7 +37,7 @@ class DXscapeTests(unittest.IsolatedAsyncioTestCase):
 
         self.session = httpx.AsyncClient(transport=httpx.MockTransport(handle))
         self.adapter = DXscapeAdapter(
-            session=self.session,
+            guard=SimpleNamespace(httpx_client=lambda **options: self.session),
             base_url="http://example.test/",
             clock=lambda: self.now,
             snapshot_limit=3,
@@ -58,7 +59,6 @@ class DXscapeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(seeded.spots, [])
         request = self.requests[0]
         self.assertEqual(str(request.url), "http://example.test/ww.html")
-        self.assertIn("Firefox/", request.headers["User-Agent"])
         self.assertEqual(request.extensions["timeout"]["read"], 30.0)
 
         snapshot = await self.poll(
@@ -230,12 +230,12 @@ class DXscapeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.requests), 1)
         await self.adapter.close()
         await self.adapter.close()
-        self.assertFalse(self.session.is_closed)
+        self.assertTrue(self.session.is_closed)
         with self.assertRaises(RuntimeError):
             await self.adapter.poll()
 
-        owned = DXscapeAdapter()
-        await owned.close()
+        unused = DXscapeAdapter(guard=None)
+        await unused.close()
 
     def test_invalid_configuration(self):
         for kwargs in (
@@ -245,4 +245,4 @@ class DXscapeTests(unittest.IsolatedAsyncioTestCase):
             {"request_timeout": 0},
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
-                DXscapeAdapter(**kwargs)
+                DXscapeAdapter(guard=None, **kwargs)

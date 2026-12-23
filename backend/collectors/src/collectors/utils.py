@@ -5,7 +5,7 @@ from typing import Any
 
 import aiohttp
 from loguru import logger
-from shared.http import FIREFOX_USER_AGENT
+from shared.request_guard import RequestGuard, RequestRefused
 from shared.spot_identity import build_spot_key
 from shared.telemetry import capture_exception
 
@@ -61,9 +61,9 @@ async def run_json_spot_collector(
     logger.info(f"Starting {source_label} spot collector")
     valkey_client = get_valkey_client()
     timeout = aiohttp.ClientTimeout(total=request_timeout)
-    headers = {"User-Agent": FIREFOX_USER_AGENT}
+    guard = RequestGuard(metric_name, valkey_client, metrics.outbound, expected_per_hour=3600 / poll_interval)
     failure_count = 0
-    async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+    async with guard.aiohttp_session(timeout=timeout) as session:
         while True:
             try:
                 metrics.polls.labels(metric_name, "attempt").inc()
@@ -115,6 +115,9 @@ async def run_json_spot_collector(
             except asyncio.CancelledError:
                 logger.info(f"{source_label} collector cancelled")
                 break
+            except RequestRefused as e:
+                logger.info(f"{e}; next poll in {e.retry_after:.0f}s")
+                await asyncio.sleep(e.retry_after)
             except UpstreamResponseError as e:
                 failure_count += 1
                 delay = retry_delay(poll_interval, failure_count)

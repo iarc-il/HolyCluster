@@ -79,7 +79,9 @@ class ParsingTests(unittest.TestCase):
             ("1.840.5", 1840.5),
             ("14255.0", 14255.0),
             ("50.313.25", 50313.25),
-            ("1.296.100.0", 1296100.0),
+            # The operator reported these two from the live feed.
+            ("1296.800.0", 1296800.0),
+            ("10489.540.0", 10489540.0),
             (" 7000 ", 7000.0),
         ):
             with self.subTest(value=value):
@@ -116,11 +118,10 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         self.now = 1000.0
         self.session = Session()
         self.adapter = DXDataAdapter(
-            session=self.session,
+            guard=SimpleNamespace(aiohttp_session=lambda: self.session),
             clock=lambda: self.now,
             http_url="https://example/seed",
             ws_url="wss://example/live",
-            origin="https://example",
             queue_limit=3,
             seed_limit=4,
         )
@@ -149,8 +150,7 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(http[0], "https://example/seed")
         self.assertEqual(http[1]["params"], {"rbn": "false", "psk": "false"})
         for _, kwargs in (ws, http):
-            self.assertIn("Firefox/", kwargs["headers"]["User-Agent"])
-            self.assertEqual(kwargs["headers"]["Origin"], "https://example")
+            self.assertNotIn("headers", kwargs)
             self.assertIn("timeout", kwargs)
         self.assertGreater(ws[1]["max_msg_size"], 0)
 
@@ -208,10 +208,13 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         ws.send({**ROW, "dx": "A1AA"})
         ws.send(None, aiohttp.WSMsgType.CLOSED)
         await self.settle()
-        self.assertFalse((await self.adapter.poll()).recoverable)
+        # Report the loss without a new connection, so the caller can back off.
+        self.assertTrue((await self.adapter.poll()).lost)
         self.assertTrue(ws.closed)
+        self.assertEqual(len(self.session.sockets), 1)
+        snapshot = await self.adapter.poll()
+        self.assertEqual((snapshot.lost, snapshot.recoverable), (False, False))
         self.assertEqual(len(self.session.sockets), 2)
-        self.assertFalse((await self.adapter.poll()).recoverable)
         self.now += 59
         self.assertFalse((await self.adapter.poll()).recoverable)
         self.now += 1
@@ -261,9 +264,6 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         for payload in (
             {"type": "pong", "dx": "A1AA"},
             {"type": "unknown"},
-            {"dx": "A1AA"},
-            None,
-            [ROW, {}],
             {"type": "spots", "spots": None},
         ):
             with self.subTest(payload=payload):
@@ -279,23 +279,43 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(len(self.adapter._queue), 0)
                 self.assertFalse((await self.adapter.poll()).recoverable)
 
+    async def test_malformed_spots_are_skipped_without_losing_the_connection(self):
+        self.session.rows = [ROW, {**ROW, "frequency": "broken"}]
+        snapshot = await self.adapter.poll()
+        self.assertEqual((snapshot.lost, snapshot.malformed), (False, 1))
+        self.now += 60
+        ws = self.session.sockets[-1]
+        good = {**ROW, "dx": "A1AA", "frequency": "10489.540.0"}
+        for payload in ({"dx": "A1AA"}, None, [{}, good], {"type": "spot", "spot": {}}):
+            ws.send(payload)
+        await self.settle()
+        snapshot = await self.adapter.poll()
+        self.assertTrue(snapshot.recoverable)
+        self.assertEqual(snapshot.malformed, 4)
+        self.assertEqual([spot["frequency"] for spot in snapshot.spots], [10489540.0])
+        self.assertEqual((await self.adapter.poll()).malformed, 0)
+        self.assertEqual(len(self.session.sockets), 1)
+
     async def test_bad_json_and_binary(self):
         ws = await self.start()
         ws.incoming.put_nowait(SimpleNamespace(type=aiohttp.WSMsgType.TEXT, data="{"))
         await self.settle()
-        self.assertTrue(self.adapter._gap)
+        self.assertTrue((await self.adapter.poll()).lost)
         await self.adapter.poll()
         self.session.sockets[-1].send(None, aiohttp.WSMsgType.BINARY)
         await self.settle()
         self.assertTrue(self.adapter._gap)
 
     async def test_http_failure_and_malformed_seed(self):
-        self.session.rows = {"not": "a list"}
-        self.assertFalse((await self.adapter.poll()).recoverable)
-        self.session.rows = [{}]
-        self.assertFalse((await self.adapter.poll()).recoverable)
+        for rows in ({"not": "a list"}, [{}]):
+            self.session.rows = rows
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                await self.adapter.poll()
+            self.assertTrue(self.session.sockets[-1].closed)
         with patch.object(self.session, "get", side_effect=aiohttp.ClientError()):
-            self.assertFalse((await self.adapter.poll()).recoverable)
+            with self.assertRaises(aiohttp.ClientError):
+                await self.adapter.poll()
+        self.assertTrue(self.session.sockets[-1].closed)
 
     async def test_receive_timeout_and_ping_failure(self):
         ws = await self.start()
@@ -303,8 +323,8 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.gather(self.adapter._reader, return_exceptions=True)
         with patch.object(ws, "receive", side_effect=asyncio.TimeoutError):
             await self.adapter._receive()
-        self.assertTrue(self.adapter._gap)
-        self.assertFalse((await self.adapter.poll()).recoverable)
+        self.assertTrue((await self.adapter.poll()).lost)
+        self.assertFalse((await self.adapter.poll()).lost)
         self.adapter._pinger.cancel()
         await asyncio.gather(self.adapter._pinger, return_exceptions=True)
         with (
@@ -334,18 +354,13 @@ class AdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.adapter._seen), 1)
         self.assertEqual(len((await self.adapter.poll()).spots), 1)
 
-    async def test_close_and_session_ownership(self):
+    async def test_close(self):
         ws = await self.start()
         await self.adapter.close()
         await self.adapter.close()
         self.assertTrue(ws.closed)
-        self.session.close.assert_not_awaited()
+        self.session.close.assert_awaited_once()
         self.assertIsNone(self.adapter._reader)
         self.assertIsNone(self.adapter._pinger)
         self.assertEqual(len(self.adapter._seen), 0)
         self.assertFalse((await self.adapter.poll()).recoverable)
-        owned = DXDataAdapter()
-        with patch("coverage_comparator.feeds.dxdata.aiohttp.ClientSession", return_value=self.session):
-            await owned.poll()
-            await owned.close()
-        self.session.close.assert_awaited_once()

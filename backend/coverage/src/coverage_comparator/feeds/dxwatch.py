@@ -11,7 +11,7 @@ import time
 from datetime import UTC, datetime, timedelta
 
 import httpx
-from shared.http import FIREFOX_USER_AGENT
+from shared.request_guard import RequestGuard
 
 from ..adapters import Snapshot
 
@@ -70,12 +70,13 @@ def _normalize(fields: list, now: datetime) -> dict:
 class DXWatchAdapter:
     service = "dxwatch"
     poll_interval = 30.0
+    requests_per_hour = 120
 
-    def __init__(self, *, session=None, base_url="https://dxwatch.com", clock=time.time, rows=100):
+    def __init__(self, *, guard: RequestGuard, base_url="https://dxwatch.com", clock=time.time, rows=100):
         if not isinstance(rows, int) or isinstance(rows, bool) or not 1 <= rows <= 1000:
             raise ValueError("DXWatch rows must be between 1 and 1000")
-        self.session = session
-        self._owns_session = session is None
+        self._guard = guard
+        self.session: httpx.AsyncClient | None = None
         self.base_url = base_url.rstrip("/")
         self.clock = clock
         self.rows = rows
@@ -83,19 +84,18 @@ class DXWatchAdapter:
         self._last_success = None
 
     async def close(self) -> None:
-        if self._owns_session and self.session is not None:
+        if self.session is not None:
             await self.session.aclose()
             self.session = None
 
     async def poll(self) -> Snapshot:
         now = datetime.fromtimestamp(self.clock(), UTC)
         if self.session is None:
-            self.session = httpx.AsyncClient(follow_redirects=False)
+            self.session = self._guard.httpx_client(follow_redirects=False)
         try:
             response = await self.session.get(
                 f"{self.base_url}/dxsd1/s.php",
                 params={"s": self._last_id or 0, "r": self.rows},
-                headers={"User-Agent": FIREFOX_USER_AGENT},
                 timeout=15.0,
             )
             response.raise_for_status()

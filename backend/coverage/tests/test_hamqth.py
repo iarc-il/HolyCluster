@@ -1,5 +1,6 @@
 import unittest
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import httpx
 
@@ -30,7 +31,11 @@ class HamQTHTests(unittest.IsolatedAsyncioTestCase):
             return httpx.Response(200, json=self.payload)
 
         self.session = httpx.AsyncClient(transport=httpx.MockTransport(respond))
-        self.adapter = HamQTHAdapter(self.session, "https://example.test/", lambda: self.now)
+        self.adapter = HamQTHAdapter(
+            guard=SimpleNamespace(httpx_client=lambda: self.session),
+            base_url="https://example.test/",
+            clock=lambda: self.now,
+        )
 
     async def asyncTearDown(self):
         await self.adapter.close()
@@ -47,7 +52,6 @@ class HamQTHTests(unittest.IsolatedAsyncioTestCase):
         request = self.requests[0]
         self.assertEqual(request.method, "GET")
         self.assertEqual(str(request.url), "https://example.test/api/v2/spots?limit=200")
-        self.assertIn("Firefox/", request.headers["User-Agent"])
         self.assertEqual(self.adapter.service, "hamqth")
 
     async def test_normalization_overlap_and_chronological_order(self):
@@ -71,7 +75,7 @@ class HamQTHTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_poll_policy_and_close(self):
         with self.assertRaises(ValueError):
-            HamQTHAdapter(poll_interval=14.9)
+            HamQTHAdapter(guard=None, poll_interval=14.9)
         await self.adapter.poll()
         self.assertFalse((await self.adapter.poll()).recoverable)
         self.now += 14.9

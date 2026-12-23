@@ -7,7 +7,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 
 import aiohttp
-from shared.http import FIREFOX_USER_AGENT
+from shared.request_guard import RequestGuard
 
 from ..adapters import Snapshot
 
@@ -23,14 +23,14 @@ class DXSummitAdapter:
 
     service = "dxsummit"
     poll_interval = 15.0
-    user_agent = FIREFOX_USER_AGENT
+    requests_per_hour = 240
     timeout = aiohttp.ClientTimeout(total=12, connect=5)
     max_response_bytes = 2 * 1024 * 1024
 
     def __init__(
         self,
         *,
-        session: aiohttp.ClientSession | None = None,
+        guard: RequestGuard,
         base_url: str = "https://www.dxsummit.fi",
         clock: Callable[[], float] = time.time,
         limit: int = 1000,
@@ -40,8 +40,8 @@ class DXSummitAdapter:
             raise ValueError("limit must be between 2 and 10000")
         if type(overlap_seconds) is not int or not 1 <= overlap_seconds <= 3600:
             raise ValueError("overlap_seconds must be between 1 and 3600")
-        self._session = session
-        self._owns_session = session is None
+        self._guard = guard
+        self._session: aiohttp.ClientSession | None = None
         self._url = base_url.rstrip("/") + "/api/v1/spots"
         self._clock = clock
         self._limit = limit
@@ -93,7 +93,7 @@ class DXSummitAdapter:
         if self._closed:
             raise RuntimeError("Adapter is closed")
         if self._session is None:
-            self._session = aiohttp.ClientSession()
+            self._session = self._guard.aiohttp_session()
         params = {"limit": self._limit}
         if self._cursor is not None:
             # DX Summit history parameters use epoch seconds, not ISO strings.
@@ -101,9 +101,7 @@ class DXSummitAdapter:
                 from_time=max(0, int(self._cursor_time) - self._overlap),
                 to_time=int(self._clock()) + 1,
             )
-        async with self._session.get(
-            self._url, params=params, headers={"User-Agent": self.user_agent}, timeout=self.timeout
-        ) as response:
+        async with self._session.get(self._url, params=params, timeout=self.timeout) as response:
             response.raise_for_status()
             body = bytearray()
             async for chunk in response.content.iter_chunked(65536):
@@ -143,8 +141,7 @@ class DXSummitAdapter:
         return Snapshot(spots)
 
     async def close(self) -> None:
-        """Close the owned session. The caller must close an injected session."""
         self._closed = True
-        if self._owns_session and self._session is not None:
+        if self._session is not None:
             await self._session.close()
             self._session = None

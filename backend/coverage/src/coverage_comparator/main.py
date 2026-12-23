@@ -2,6 +2,7 @@ import asyncio
 import signal
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from loguru import logger
@@ -9,11 +10,13 @@ from prometheus_client import CollectorRegistry, start_http_server
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 from shared.logging import LogFilePolicy, add_bounded_file_sink
+from shared.request_guard import OutboundMetrics, RequestGuard
 from shared.telemetry import initialize_sentry
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from .adapters import ENABLED_SERVICES, Adapter
 from .consumer import HolyConsumer, PipelineConsumer
+from .feeds.dxdata import DXDataAdapter
 from .feeds.dxheat import DXHeatAdapter
 from .feeds.dxscape import DXscapeAdapter
 from .feeds.dxsummit import DXSummitAdapter
@@ -27,15 +30,21 @@ from .service import run_adapter, run_finalizer
 from .settings import Settings
 
 METRICS_PORT = 9102
+AdapterBuilder = Callable[[tuple[str, ...], Redis, OutboundMetrics], tuple[Adapter, ...]]
 
 
-def default_adapters() -> tuple[Adapter, ...]:
-    return (
-        DXSummitAdapter(),
-        DXHeatAdapter(),
-        DXWatchAdapter(),
-        HamQTHAdapter(),
-        DXscapeAdapter(),
+ADAPTERS = {
+    adapter.service: adapter
+    for adapter in (DXSummitAdapter, DXHeatAdapter, DXWatchAdapter, DXDataAdapter, HamQTHAdapter, DXscapeAdapter)
+}
+
+
+def guarded_adapters(services: tuple[str, ...], redis: Redis, metrics: OutboundMetrics) -> tuple[Adapter, ...]:
+    return tuple(
+        ADAPTERS[service](
+            guard=RequestGuard(service, redis, metrics, expected_per_hour=ADAPTERS[service].requests_per_hour)
+        )
+        for service in services
     )
 
 
@@ -54,11 +63,9 @@ async def release_lease(lease):
         logger.warning("Cannot release coverage process lease: {}", type(error).__name__)
 
 
-async def run(settings: Settings, adapters: tuple[Adapter, ...], sink: SampleSink | None = None):
+async def run(settings: Settings, build_adapters: AdapterBuilder, sink: SampleSink | None = None):
     if sink is None:
         raise ValueError("Coverage needs a SampleSink")
-    if {adapter.service for adapter in adapters} != set(ENABLED_SERVICES) or len(adapters) != len(ENABLED_SERVICES):
-        raise ValueError("Coverage needs one adapter for each enabled service")
     registry = CollectorRegistry()
     metrics = Metrics(registry)
     server, thread = start_http_server(METRICS_PORT, registry=registry)
@@ -75,11 +82,15 @@ async def run(settings: Settings, adapters: tuple[Adapter, ...], sink: SampleSin
             socket_connect_timeout=10,
             socket_timeout=10,
         ) as redis:
+            services = tuple(service for service in ENABLED_SERVICES if service not in settings.disabled_feeds)
+            adapters = build_adapters(services, redis, OutboundMetrics(registry))
+            if tuple(adapter.service for adapter in adapters) != services:
+                raise ValueError("Coverage needs one adapter for each enabled service")
             lease = redis.lock("coverage:process", timeout=30, blocking_timeout=1, thread_local=False)
             if not await lease.acquire():
                 raise RuntimeError("A coverage comparator is already active")
             try:
-                matcher = Matcher(redis, metrics, sink, services=ENABLED_SERVICES)
+                matcher = Matcher(redis, metrics, sink, services=services)
                 await matcher.restart(time.time())
                 async with asyncio.TaskGroup() as group:
                     tasks = [
@@ -102,7 +113,7 @@ async def run(settings: Settings, adapters: tuple[Adapter, ...], sink: SampleSin
         thread.join(timeout=5)
 
 
-async def run_with_database(settings: Settings, adapters: tuple[Adapter, ...] | None = None):
+async def run_with_database(settings: Settings, build_adapters: AdapterBuilder = guarded_adapters):
     engine = create_async_engine(
         settings.db_url,
         isolation_level="READ COMMITTED",
@@ -112,7 +123,7 @@ async def run_with_database(settings: Settings, adapters: tuple[Adapter, ...] | 
     )
     try:
         sink = PostgresSampleSink(engine)
-        await run(settings, default_adapters() if adapters is None else adapters, sink)
+        await run(settings, build_adapters, sink)
     finally:
         await engine.dispose()
 

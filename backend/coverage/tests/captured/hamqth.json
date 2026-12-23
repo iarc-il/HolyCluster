@@ -1,0 +1,74 @@
+{
+ "spots": [
+  {
+   "spotter": "SM4OTI",
+   "dxcall": "ZL4TE",
+   "freq": 7008.0,
+   "band": "40M",
+   "mode": "CW",
+   "comment": "CQ",
+   "time": "2026-12-23T08:32:00Z",
+   "dxcc": 170,
+   "country": "New Zealand",
+   "continent": "OC",
+   "lotw": true,
+   "eqsl": false
+  },
+  {
+   "spotter": "EA1HYD",
+   "dxcall": "EG7SC",
+   "freq": 7178.0,
+   "band": "40M",
+   "mode": "SSB",
+   "comment": "Diploma y Sorteo Navidad",
+   "time": "2026-12-23T08:32:00Z",
+   "dxcc": 281,
+   "country": "Spain",
+   "continent": "EU",
+   "lotw": false,
+   "eqsl": false
+  },
+  {
+   "spotter": "EA7JTP",
+   "dxcall": "PD3JW",
+   "freq": 7076.3,
+   "band": "40M",
+   "mode": "DIGI",
+   "comment": "FT8 FT8 Sent: -19 Rcvd: -24 Distance: 1075 km",
+   "time": "2026-12-23T08:31:00Z",
+   "dxcc": 263,
+   "country": "Netherlands",
+   "continent": "EU",
+   "lotw": true,
+   "eqsl": false
+  },
+  {
+   "spotter": "RK4FH",
+   "dxcall": "R2EA/M",
+   "freq": 10136.0,
+   "band": "30M",
+   "mode": "DIGI",
+   "comment": "RDA KG-19",
+   "time": "2026-12-23T08:31:00Z",
+   "dxcc": 54,
+   "country": "Russia (European)",
+   "continent": "EU",
+   "lotw": false,
+   "eqsl": true
+  },
+  {
+   "spotter": "F6ARC",
+   "dxcall": "G0IDX",
+   "freq": 7162.5,
+   "band": "40M",
+   "mode": "SSB",
+   "comment": "CQ DX",
+   "time": "2026-12-23T08:31:00Z",
+   "dxcc": 223,
+   "country": "England",
+   "continent": "EU",
+   "lotw": false,
+   "eqsl": false
+  }
+ ]
+}

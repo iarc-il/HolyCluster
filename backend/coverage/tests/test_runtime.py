@@ -6,11 +6,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from urllib.request import urlopen
 
 import fakeredis.aioredis
-from prometheus_client import start_http_server
+from prometheus_client import CollectorRegistry, start_http_server
 from redis.exceptions import RedisError
+from shared.request_guard import OutboundMetrics
 
 from coverage_comparator.adapters import ENABLED_SERVICES
-from coverage_comparator.main import METRICS_PORT, default_adapters, main, release_lease, run, run_with_database
+from coverage_comparator.main import METRICS_PORT, guarded_adapters, main, release_lease, run, run_with_database
 from coverage_comparator.matcher import Matcher
 from coverage_comparator.samples import DisabledSampleSink
 
@@ -35,6 +36,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             valkey_effective_host="localhost",
             valkey_effective_port=6379,
             valkey_db="0",
+            disabled_feeds=frozenset(),
         )
         adapters = tuple(IdleAdapter(service) for service in ENABLED_SERVICES)
         handlers = {}
@@ -62,7 +64,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             ),
             patch.object(loop, "remove_signal_handler"),
         ):
-            task = asyncio.create_task(run(settings, adapters, DisabledSampleSink()))
+            task = asyncio.create_task(run(settings, lambda *_: adapters, DisabledSampleSink()))
             try:
                 await asyncio.wait_for(ready.wait(), timeout=5)
                 body = await asyncio.to_thread(fetch_metrics)
@@ -90,6 +92,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             valkey_effective_host="localhost",
             valkey_effective_port=6379,
             valkey_db="0",
+            disabled_feeds=frozenset(),
         )
         handlers = {}
         handlers_ready = asyncio.Event()
@@ -109,7 +112,11 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             patch.object(loop, "remove_signal_handler"),
         ):
             task = asyncio.create_task(
-                run(settings, tuple(IdleAdapter(service) for service in ENABLED_SERVICES), DisabledSampleSink())
+                run(
+                    settings,
+                    lambda *_: tuple(IdleAdapter(service) for service in ENABLED_SERVICES),
+                    DisabledSampleSink(),
+                )
             )
             await asyncio.wait_for(handlers_ready.wait(), timeout=1)
             handlers[signal.SIGTERM]()
@@ -131,13 +138,45 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
 
         lease.release.assert_awaited_once_with()
 
-    def test_default_adapters_match_enabled_services(self):
-        services = tuple(adapter.service for adapter in default_adapters())
-        self.assertEqual(services, ENABLED_SERVICES)
-        self.assertEqual(len(set(services)), len(services))
+    async def test_adapter_mismatch_stops_the_run(self):
+        settings = SimpleNamespace(
+            valkey_effective_host="localhost", valkey_effective_port=6379, valkey_db="0", disabled_feeds=frozenset()
+        )
+        with (
+            patch("coverage_comparator.main.Redis", return_value=fakeredis.aioredis.FakeRedis(decode_responses=True)),
+            patch("coverage_comparator.main.start_http_server", return_value=(MagicMock(), MagicMock())),
+            self.assertRaisesRegex(ValueError, "one adapter for each enabled service"),
+        ):
+            await run(settings, lambda *_: (IdleAdapter("dxsummit"),), DisabledSampleSink())
 
-    def test_dxdata_is_not_read(self):
-        self.assertNotIn("dxdata", [adapter.service for adapter in default_adapters()])
+    async def test_disabled_feeds_are_not_started(self):
+        settings = SimpleNamespace(
+            valkey_effective_host="localhost",
+            valkey_effective_port=6379,
+            valkey_db="0",
+            disabled_feeds=frozenset({"dxheat", "pota"}),
+        )
+        remaining = tuple(service for service in ENABLED_SERVICES if service != "dxheat")
+        build = MagicMock(side_effect=RuntimeError("stop here"))
+        with (
+            patch("coverage_comparator.main.Redis", return_value=fakeredis.aioredis.FakeRedis(decode_responses=True)),
+            patch("coverage_comparator.main.start_http_server", return_value=(MagicMock(), MagicMock())),
+            self.assertRaisesRegex(RuntimeError, "stop here"),
+        ):
+            await run(settings, build, DisabledSampleSink())
+        self.assertEqual(build.call_args.args[0], remaining)
+
+    def test_guarded_adapters_match_enabled_services(self):
+        registry = CollectorRegistry()
+        adapters = guarded_adapters(ENABLED_SERVICES, fakeredis.aioredis.FakeRedis(), OutboundMetrics(registry))
+        services = tuple(adapter.service for adapter in adapters)
+        self.assertEqual(services, ENABLED_SERVICES)
+        self.assertNotIn("dxdata", services)
+        for adapter in adapters:
+            expected = registry.get_sample_value(
+                "holycluster_outbound_expected_requests_per_hour", {"target": adapter.service}
+            )
+            self.assertEqual(expected, 3600 / adapter.poll_interval)
 
 
 class DatabaseRuntimeTests(unittest.IsolatedAsyncioTestCase):

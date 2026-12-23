@@ -8,13 +8,13 @@ import time
 from datetime import UTC, datetime
 
 import httpx
-from shared.http import FIREFOX_USER_AGENT
+from shared.request_guard import RequestGuard
 
 from coverage_comparator.adapters import Snapshot
 
 
 class HamQTHAdapter:
-    """Owns its HTTP session, including an injected session.
+    """Poll the newest spots.
 
     Empty/stale snapshots cannot prove feed liveness. Startup, lost retention,
     invalid data and cache pressure are likewise unknown, not complete history.
@@ -22,15 +22,16 @@ class HamQTHAdapter:
     """
 
     service = "hamqth"
+    requests_per_hour = 240
     LIMIT = 200
     MAX_BYTES = 256 * 1024
 
     def __init__(
         self,
-        session=None,
+        *,
+        guard: RequestGuard,
         base_url="https://www.hamqth.com",
         clock=time.time,
-        *,
         poll_interval=15.0,
         retention_seconds=600.0,
         stale_after_seconds=120.0,
@@ -46,7 +47,8 @@ class HamQTHAdapter:
         ):
             raise ValueError("Invalid HamQTH retention bounds")
         self.poll_interval = poll_interval
-        self.session = session if session is not None else httpx.AsyncClient(timeout=15.0)
+        self._guard = guard
+        self.session: httpx.AsyncClient | None = None
         self.base_url = base_url.rstrip("/")
         self.clock = clock
         self.retention_seconds = retention_seconds
@@ -62,7 +64,8 @@ class HamQTHAdapter:
     async def close(self):
         if not self._closed:
             self._closed = True
-            await self.session.aclose()
+            if self.session is not None:
+                await self.session.aclose()
 
     @staticmethod
     def _normalize(record):
@@ -113,11 +116,13 @@ class HamQTHAdapter:
             if self._last_request is not None and now - self._last_request < self.poll_interval:
                 return Snapshot([], recoverable=False)
             self._last_request = now
+            if self.session is None:
+                self.session = self._guard.httpx_client()
             async with self.session.stream(
                 "GET",
                 f"{self.base_url}/api/v2/spots",
                 params={"limit": self.LIMIT},
-                headers={"User-Agent": FIREFOX_USER_AGENT, "Accept": "application/json"},
+                headers={"Accept": "application/json"},
                 timeout=15.0,
             ) as response:
                 response.raise_for_status()

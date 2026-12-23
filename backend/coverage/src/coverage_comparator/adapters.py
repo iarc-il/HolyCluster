@@ -63,6 +63,9 @@ class Snapshot:
     spots: list[dict]
     saturated: bool = False
     recoverable: bool = True
+    # The connection is gone. The caller must back off before the next poll opens a new one.
+    lost: bool = False
+    malformed: int = 0
 
 
 class Adapter(Protocol):

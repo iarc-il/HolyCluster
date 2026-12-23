@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from html.parser import HTMLParser
 
 import httpx
-from shared.http import FIREFOX_USER_AGENT
+from shared.request_guard import RequestGuard
 
 from ..adapters import Snapshot
 
@@ -47,6 +47,7 @@ class _PageParser(HTMLParser):
 
 class DXscapeAdapter:
     service = "dxscape"
+    requests_per_hour = 60
     MAX_BYTES = 512 * 1024
     MAX_ROW_AGE = timedelta(days=1)
     FUTURE_SKEW = timedelta(seconds=30)
@@ -79,7 +80,7 @@ class DXscapeAdapter:
     def __init__(
         self,
         *,
-        session: httpx.AsyncClient | None = None,
+        guard: RequestGuard,
         base_url: str = "http://www.dxscape.com",
         clock=time.time,
         poll_interval: float = 60.0,
@@ -95,8 +96,8 @@ class DXscapeAdapter:
             raise ValueError("DXscape stale threshold must be positive")
         if not math.isfinite(request_timeout) or request_timeout <= 0:
             raise ValueError("DXscape request timeout must be positive")
-        self.session = session
-        self._owns_session = session is None
+        self._guard = guard
+        self.session: httpx.AsyncClient | None = None
         self._url = base_url.rstrip("/") + "/ww.html"
         self.clock = clock
         self.poll_interval = poll_interval
@@ -111,7 +112,7 @@ class DXscapeAdapter:
         if self._closed:
             return
         self._closed = True
-        if self._owns_session and self.session is not None:
+        if self.session is not None:
             await self.session.aclose()
             self.session = None
 
@@ -235,11 +236,11 @@ class DXscapeAdapter:
             return Snapshot([], recoverable=False)
         self._last_request = now
         if self.session is None:
-            self.session = httpx.AsyncClient(follow_redirects=False)
+            self.session = self._guard.httpx_client(follow_redirects=False)
         async with self.session.stream(
             "GET",
             self._url,
-            headers={"User-Agent": FIREFOX_USER_AGENT, "Accept": "text/html"},
+            headers={"Accept": "text/html"},
             timeout=self.timeout,
         ) as response:
             response.raise_for_status()

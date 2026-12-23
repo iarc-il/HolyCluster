@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import aiohttp
 
@@ -53,9 +54,13 @@ class Session:
         return Response(next(self.payloads))
 
 
+def guard(session=None):
+    return SimpleNamespace(aiohttp_session=lambda: session)
+
+
 def adapter(*payloads, **kwargs):
     session = Session(*payloads)
-    return DXHeatAdapter(session=session, clock=lambda: NOW, snapshot_limit=10, **kwargs), session
+    return DXHeatAdapter(guard=guard(session), clock=lambda: NOW, snapshot_limit=10, **kwargs), session
 
 
 class DXHeatTests(unittest.IsolatedAsyncioTestCase):
@@ -85,7 +90,6 @@ class DXHeatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await feed.poll()).spots, [])
         url, options = session.requests[0]
         self.assertEqual(url, "https://example.test/source/spots/?a=10")
-        self.assertIn("Firefox/", options["headers"]["User-Agent"])
         self.assertEqual(options["timeout"].total, 15)
 
     async def test_date_parsing_utc_and_midnight_order(self):
@@ -97,7 +101,7 @@ class DXHeatTests(unittest.IsolatedAsyncioTestCase):
                 record(2, Time="23:59"),
             ],
         )
-        feed = DXHeatAdapter(session=session, clock=lambda: now, snapshot_limit=10)
+        feed = DXHeatAdapter(guard=guard(session), clock=lambda: now, snapshot_limit=10)
         self.assertTrue((await feed.poll()).recoverable)
         self.assertEqual([s["time"] for s in (await feed.poll()).spots], ["2359Z", "0001Z"])
         parsed = DXHeatAdapter._parse(record(1), NOW)
@@ -134,7 +138,7 @@ class DXHeatTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_full_contiguous_window_is_complete_but_oversize_is_unknown(self):
         session = Session([record(10)], [record(11), record(12)], [record(13), record(14), record(15)])
-        feed = DXHeatAdapter(session=session, clock=lambda: NOW, snapshot_limit=2)
+        feed = DXHeatAdapter(guard=guard(session), clock=lambda: NOW, snapshot_limit=2)
         await feed.poll()
         full = await feed.poll()
         self.assertFalse(full.saturated)
@@ -146,7 +150,7 @@ class DXHeatTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_saturated_gap_reseeds_without_replaying_history(self):
         session = Session([record(10)], [record(12), record(13)], [record(14)])
-        feed = DXHeatAdapter(session=session, clock=lambda: NOW, snapshot_limit=2)
+        feed = DXHeatAdapter(guard=guard(session), clock=lambda: NOW, snapshot_limit=2)
         await feed.poll()
         gap = await feed.poll()
         self.assertTrue(gap.saturated)
@@ -158,7 +162,7 @@ class DXHeatTests(unittest.IsolatedAsyncioTestCase):
     async def test_unchanged_snapshot_eventually_becomes_stale(self):
         now = NOW
         session = Session([record(10)], [record(10)])
-        feed = DXHeatAdapter(session=session, clock=lambda: now)
+        feed = DXHeatAdapter(guard=guard(session), clock=lambda: now)
         self.assertTrue((await feed.poll()).recoverable)
         now += 301
         self.assertFalse((await feed.poll()).recoverable)
@@ -216,25 +220,18 @@ class DXHeatTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(feed._watermark, 999)
         self.assertFalse(any(isinstance(value, (dict, list, set)) for value in vars(feed).values()))
 
-    async def test_close_external_and_owned_sessions(self):
+    async def test_close(self):
         feed, session = adapter([record(1)])
         await feed.poll()
         await feed.close()
         await feed.close()
-        session.close.assert_not_awaited()
+        session.close.assert_awaited_once()
         with self.assertRaises(RuntimeError):
             await feed.poll()
-        session = Session([record(1)])
-        with patch("coverage_comparator.feeds.dxheat.aiohttp.ClientSession", return_value=session):
-            feed = DXHeatAdapter(clock=lambda: NOW)
-            await feed.poll()
-            await feed.close()
-            await feed.close()
-        session.close.assert_awaited_once()
-        feed = DXHeatAdapter()
+        feed = DXHeatAdapter(guard=guard())
         await feed.close()  # Closing before the lazy session is created is safe.
 
     def test_invalid_configuration(self):
         for kwargs in ({"snapshot_limit": 0}, {"stale_after": 0}, {"request_timeout": 0}):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
-                DXHeatAdapter(**kwargs)
+                DXHeatAdapter(guard=guard(), **kwargs)

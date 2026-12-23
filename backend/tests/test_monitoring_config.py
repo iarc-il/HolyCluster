@@ -8,6 +8,8 @@ from pathlib import Path
 import yaml
 from coverage_comparator.adapters import SERVICES
 from coverage_comparator.metrics import SERVICE_ONLY_CAUSES
+from prometheus_client import CollectorRegistry
+from shared.request_guard import OutboundMetrics
 
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -126,3 +128,25 @@ class MonitoringConfigTests(unittest.TestCase):
         deployed_jobs = scrape_jobs & set(compose["services"])
         self.assertTrue({"api", "collector", "coverage"} <= deployed_jobs)
         self.assertEqual(alert_jobs, deployed_jobs)
+
+    def test_outbound_alerts_use_exported_metrics(self):
+        alerts = yaml.safe_load((MONITORING / "grafana/provisioning/alerting/health.yml").read_text())
+        rules = {rule["uid"]: rule for group in alerts["groups"] for rule in group["rules"]}
+        registry = CollectorRegistry()
+        OutboundMetrics(registry)
+        exported = set()
+        for family in registry.collect():
+            exported.add(f"{family.name}_total" if family.type == "counter" else family.name)
+        for uid, metrics in (
+            ("hc-outbound-blocked", {"holycluster_outbound_blocked"}),
+            (
+                "hc-outbound-rate",
+                {"holycluster_outbound_requests_total", "holycluster_outbound_expected_requests_per_hour"},
+            ),
+        ):
+            with self.subTest(uid=uid):
+                self.assertFalse(rules[uid]["isPaused"])
+                expression = next(data for data in rules[uid]["data"] if data["refId"] == "A")["model"]["expr"]
+                used = set(re.findall(r"holycluster_\w+", expression))
+                self.assertEqual(used, metrics)
+                self.assertLessEqual(used, exported)

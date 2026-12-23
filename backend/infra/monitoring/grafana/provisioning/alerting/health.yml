@@ -370,3 +370,123 @@ groups:
       severity: warning
       service: holycluster
     isPaused: false
+  - uid: hc-outbound-blocked
+    title: HolyCluster feed was denied access
+    condition: C
+    data:
+    - refId: A
+      queryType: ''
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: victoriametrics
+      model:
+        datasource:
+          type: prometheus
+          uid: victoriametrics
+        editorMode: code
+        expr: holycluster_outbound_blocked
+        instant: true
+        range: false
+        intervalMs: 30000
+        maxDataPoints: 43200
+        refId: A
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: A
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          reducer:
+            type: last
+            params: []
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+        intervalMs: 30000
+        maxDataPoints: 43200
+    noDataState: OK
+    execErrState: Error
+    for: 0m
+    annotations:
+      summary: '{{ $labels.target }} denied access to {{ $labels.job }}'
+      description: The site answered HTTP 401 or 403, so all requests to it stopped. Contact its operator first. Then clear
+        the block with valkey-cli DEL request-guard:{{ $labels.target }}:blocked
+    labels:
+      severity: warning
+      service: holycluster
+    isPaused: false
+  - uid: hc-outbound-rate
+    title: HolyCluster feed sends too many requests
+    condition: C
+    data:
+    - refId: A
+      queryType: ''
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: victoriametrics
+      model:
+        datasource:
+          type: prometheus
+          uid: victoriametrics
+        editorMode: code
+        expr: increase(holycluster_outbound_requests_total[1h]) > bool (2 * holycluster_outbound_expected_requests_per_hour)
+        instant: true
+        range: false
+        intervalMs: 30000
+        maxDataPoints: 43200
+        refId: A
+    - refId: C
+      relativeTimeRange:
+        from: 0
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: A
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        conditions:
+        - type: query
+          query:
+            params:
+            - C
+          reducer:
+            type: last
+            params: []
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+        intervalMs: 30000
+        maxDataPoints: 43200
+    noDataState: OK
+    execErrState: Error
+    for: 5m
+    annotations:
+      summary: '{{ $labels.job }} sends too many requests to {{ $labels.target }}'
+      description: The feed sent more than twice its normal hourly requests. The guard stops it at three times. If you cannot fix it at
+        once, add the feed to DISABLED_FEEDS.
+    labels:
+      severity: critical
+      service: holycluster
+    isPaused: false

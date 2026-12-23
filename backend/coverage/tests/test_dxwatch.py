@@ -1,6 +1,6 @@
 import unittest
 from datetime import UTC, datetime
-from unittest.mock import patch
+from types import SimpleNamespace
 
 import httpx
 
@@ -23,7 +23,10 @@ class DXWatchTests(unittest.IsolatedAsyncioTestCase):
             return response if isinstance(response, httpx.Response) else httpx.Response(200, json=response)
 
         self.session = httpx.AsyncClient(transport=httpx.MockTransport(handle))
-        self.adapter = DXWatchAdapter(session=self.session, base_url="https://example.test/", clock=lambda: self.now)
+        self.adapter = DXWatchAdapter(guard=self.guard(), base_url="https://example.test/", clock=lambda: self.now)
+
+    def guard(self):
+        return SimpleNamespace(httpx_client=lambda **options: self.session)
 
     async def asyncTearDown(self):
         await self.adapter.close()
@@ -51,7 +54,6 @@ class DXWatchTests(unittest.IsolatedAsyncioTestCase):
         result = await self.adapter.poll()
         self.assertTrue(result.recoverable)
         self.assertEqual(str(self.requests[1].url), "https://example.test/dxsd1/s.php?s=10&r=100")
-        self.assertIn("Firefox/", self.requests[1].headers["user-agent"])
         self.assertEqual(self.requests[1].extensions["timeout"]["read"], 15.0)
         self.assertEqual([s["time"] for s in result.spots], ["2233Z", "2234Z", "2235Z"])
         self.assertEqual(result.spots[0]["spotter_callsign"], "G0ABC-X")
@@ -163,14 +165,11 @@ class DXWatchTests(unittest.IsolatedAsyncioTestCase):
         await self.seed()
 
     async def test_close_and_configuration(self):
-        await self.adapter.close()
-        self.assertFalse(self.session.is_closed)  # Borrowed sessions remain caller-owned.
-        adapter = DXWatchAdapter()
+        adapter = DXWatchAdapter(guard=self.guard())
         self.assertEqual(adapter.base_url, "https://dxwatch.com")
         await adapter.close()  # Also safe before the first poll.
         self.responses.append({"s": {}})
-        with patch("coverage_comparator.feeds.dxwatch.httpx.AsyncClient", return_value=self.session):
-            await adapter.poll()
+        await adapter.poll()
         await adapter.close()
         await adapter.close()
         self.assertTrue(self.session.is_closed)
@@ -178,4 +177,4 @@ class DXWatchTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(adapter.poll_interval, 30)
         for rows in (0, 1001, True):
             with self.assertRaises(ValueError):
-                DXWatchAdapter(rows=rows)
+                DXWatchAdapter(guard=self.guard(), rows=rows)

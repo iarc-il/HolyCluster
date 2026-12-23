@@ -3,6 +3,7 @@
 There is no replay cursor. Every connection starts with a non-emitting HTTP
 seed and a full comparison-window warm-up. Any loss invalidates the whole
 pending batch and requires a new connection/seed, not just a successful read.
+A spot that cannot be parsed is skipped and counted. It never costs the connection.
 """
 
 import asyncio
@@ -15,7 +16,7 @@ from collections.abc import Callable
 from datetime import datetime
 
 import aiohttp
-from shared.http import FIREFOX_USER_AGENT
+from shared.request_guard import RequestGuard
 
 from coverage_comparator.adapters import Snapshot, identity
 
@@ -24,11 +25,11 @@ WS_URL = "wss://dxdata.io/ws/dxdata/"
 
 
 def parse_frequency(value: object) -> float:
-    """Parse kHz, including the UI's grouped `14.255.0` representation."""
+    """Parse kHz, including the UI's grouped `14.255.0` and `10489.540.0` representations."""
     if not isinstance(value, str) or len(value) > 32:
         raise ValueError("Expected bounded frequency text")
     value = value.strip()
-    if re.fullmatch(r"\d{1,3}(?:\.\d{3})+\.\d+", value):
+    if re.fullmatch(r"\d+(?:\.\d{3})+\.\d+", value):
         integer, fraction = value.rsplit(".", 1)
         value = integer.replace(".", "") + "." + fraction
     elif not re.fullmatch(r"\d+(?:\.\d+)?", value):
@@ -68,14 +69,15 @@ def normalize_spot(row: object) -> dict:
 class DXDataAdapter:
     service = "dxdata"
     poll_interval = 1.0
+    # One connection normally lasts for hours. Each connection needs two requests.
+    requests_per_hour = 10
 
     def __init__(
         self,
         *,
-        session: aiohttp.ClientSession | None = None,
+        guard: RequestGuard,
         http_url: str = HTTP_URL,
         ws_url: str = WS_URL,
-        origin: str = "https://dxdata.io",
         clock: Callable[[], float] = time.monotonic,
         queue_limit: int = 10000,
         seed_limit: int = 10000,
@@ -90,9 +92,9 @@ class DXDataAdapter:
             raise ValueError("Limits must be positive")
         if min(identity_ttl, timeout_seconds, ping_seconds) <= 0 or warmup_seconds < 60:
             raise ValueError("Invalid timing (warm-up must cover a comparison window)")
-        self._session = session
-        self._owns_session = session is None
-        self._http_url, self._ws_url, self._origin = http_url, ws_url, origin
+        self._guard = guard
+        self._session: aiohttp.ClientSession | None = None
+        self._http_url, self._ws_url = http_url, ws_url
         self._clock = clock
         self._queue_limit, self._seed_limit = queue_limit, seed_limit
         self._identity_limit, self._identity_ttl = identity_limit, identity_ttl
@@ -104,6 +106,7 @@ class DXDataAdapter:
         self._reader = self._pinger = None
         self._gap = True
         self._saturated = False
+        self._malformed = 0
         self._closed = False
         self._ready_at = float("inf")
 
@@ -125,6 +128,13 @@ class DXDataAdapter:
         self._seen[key] = now
         return True
 
+    def _normalize(self, row: object) -> dict | None:
+        try:
+            return normalize_spot(row)
+        except ValueError:
+            self._malformed += 1
+            return None
+
     def _message(self, data: object):
         if isinstance(data, dict) and "type" in data:
             kind = data["type"]
@@ -132,7 +142,7 @@ class DXDataAdapter:
                 return kind
             if kind == "spot" and set(data) == {"type", "spot"}:
                 data = data["spot"]
-            elif kind == "spots" and set(data) == {"type", "spots"}:
+            elif kind == "spots" and set(data) == {"type", "spots"} and isinstance(data["spots"], list):
                 data = data["spots"]
             else:
                 raise ValueError("Malformed or unknown control message")
@@ -141,8 +151,8 @@ class DXDataAdapter:
             self._fail(saturated=True)
             return
         for row in rows:
-            spot = normalize_spot(row)
-            if self._remember(spot) and self._clock() >= self._ready_at:
+            spot = self._normalize(row)
+            if spot is not None and self._remember(spot) and self._clock() >= self._ready_at:
                 if len(self._queue) >= self._queue_limit:
                     self._fail(saturated=True)
                     return
@@ -185,19 +195,15 @@ class DXDataAdapter:
             self._ws = None
 
     async def _seed(self):
-        await self._disconnect()
         self._queue.clear()
         self._seen.clear()
-        self._saturated = False
         self._ready_at = float("inf")
         if self._session is None:
-            self._session = aiohttp.ClientSession()
-        headers = {"User-Agent": FIREFOX_USER_AGENT, "Origin": self._origin}
+            self._session = self._guard.aiohttp_session()
         # Open the socket first so arrivals during the HTTP seed are buffered.
         async with asyncio.timeout(self._timeout):
             self._ws = await self._session.ws_connect(
                 self._ws_url,
-                headers=headers,
                 timeout=aiohttp.ClientWSTimeout(ws_receive=self._timeout + self._ping_seconds, ws_close=self._timeout),
                 max_msg_size=self._max_bytes,
                 autoping=True,
@@ -207,7 +213,6 @@ class DXDataAdapter:
         self._pinger = asyncio.create_task(self._ping())
         async with self._session.get(
             self._http_url,
-            headers=headers,
             params={"rbn": "false", "psk": "false"},
             timeout=aiohttp.ClientTimeout(total=self._timeout),
         ) as response:
@@ -228,33 +233,43 @@ class DXDataAdapter:
         if len(rows) >= self._seed_limit:
             self._fail(saturated=True)
             return
-        for row in rows:
-            self._remember(normalize_spot(row))
+        spots = [spot for row in rows if (spot := self._normalize(row)) is not None]
+        if rows and not spots:
+            raise ValueError("No spot in the snapshot can be parsed")
+        for spot in spots:
+            self._remember(spot)
         self._ready_at = self._clock() + self._warmup_seconds
 
     async def poll(self) -> Snapshot:
         if self._closed:
             return Snapshot([], recoverable=False)
-        if self._gap or self._ws is None:
-            was_saturated = self._saturated
+        if self._ws is None:
             try:
                 await self._seed()
-            except (aiohttp.ClientError, OSError, ValueError, TypeError, RecursionError, asyncio.TimeoutError):
+            except BaseException:
                 self._fail()
-            # No cursor: even a successful reconnect cannot repair prior gaps.
-            return Snapshot([], saturated=was_saturated or self._saturated, recoverable=False)
+                await self._disconnect()
+                raise
         if self._ws.closed:
             self._fail()
-        if self._gap or self._clock() < self._ready_at:
-            return Snapshot([], saturated=self._saturated, recoverable=False)
+        malformed, self._malformed = self._malformed, 0
+        if self._gap:
+            # Report the loss and stop here. Only the caller knows when a new connection is polite.
+            saturated, self._saturated = self._saturated, False
+            await self._disconnect()
+            return Snapshot([], saturated=saturated, recoverable=False, lost=True, malformed=malformed)
+        if self._clock() < self._ready_at:
+            # No cursor: a new connection cannot repair the gap before it.
+            return Snapshot([], recoverable=False, malformed=malformed)
         spots = list(self._queue)
         self._queue.clear()
-        return Snapshot(spots)
+        return Snapshot(spots, malformed=malformed)
 
     async def close(self) -> None:
         self._closed = True
         self._fail()
         await self._disconnect()
         self._seen.clear()
-        if self._owns_session and self._session is not None:
+        if self._session is not None:
             await self._session.close()
+            self._session = None

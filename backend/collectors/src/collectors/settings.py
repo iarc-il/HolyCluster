@@ -1,9 +1,11 @@
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from shared.settings import LogSettings, PostgresSettings, QrzSettings, SentrySettings, ValkeySettings
+from shared.settings import FeedSettings, LogSettings, PostgresSettings, QrzSettings, SentrySettings, ValkeySettings
 
 
-class CollectorsSettings(PostgresSettings, ValkeySettings, QrzSettings, LogSettings, SentrySettings, BaseSettings):
+class CollectorsSettings(
+    PostgresSettings, ValkeySettings, QrzSettings, LogSettings, SentrySettings, FeedSettings, BaseSettings
+):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

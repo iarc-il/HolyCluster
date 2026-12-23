@@ -1,8 +1,10 @@
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, computed_field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, computed_field, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+FeedName = Literal["dxsummit", "dxheat", "dxwatch", "dxdata", "hamqth", "dxscape", "pota", "sota", "wwff"]
 
 
 class PostgresSettings(BaseSettings):
@@ -101,6 +103,28 @@ class SentrySettings(BaseSettings):
     sentry_dsn: str | None = Field(default=None, description="Sentry DSN")
     sentry_environment: Literal["dev", "prod"] = Field(description="Sentry environment")
     sentry_release: str = Field(min_length=1, description="Sentry release")
+
+
+class FeedSettings(BaseSettings):
+    """The off switch for feeds. The collector and the coverage comparator share it."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    disabled_feeds: Annotated[frozenset[FeedName], NoDecode] = Field(
+        default=frozenset(), description="Comma-separated feeds that must not send requests"
+    )
+
+    @field_validator("disabled_feeds", mode="before")
+    @classmethod
+    def split_names(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [name.strip().lower() for name in value.split(",") if name.strip()]
+        return value
 
 
 class QrzSettings(BaseSettings):

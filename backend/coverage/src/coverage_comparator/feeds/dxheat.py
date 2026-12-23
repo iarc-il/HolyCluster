@@ -7,7 +7,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 
 import aiohttp
-from shared.http import FIREFOX_USER_AGENT
+from shared.request_guard import RequestGuard
 
 from ..adapters import Snapshot
 
@@ -15,11 +15,12 @@ from ..adapters import Snapshot
 class DXHeatAdapter:
     service = "dxheat"
     poll_interval = 10.0
+    requests_per_hour = 360
 
     def __init__(
         self,
         *,
-        session: aiohttp.ClientSession | None = None,
+        guard: RequestGuard,
         base_url: str = "https://dxheat.com",
         clock: Callable[[], float] = time.time,
         snapshot_limit: int = 200,
@@ -28,8 +29,8 @@ class DXHeatAdapter:
     ):
         if snapshot_limit < 1 or stale_after <= 0 or request_timeout <= 0:
             raise ValueError("DXHeat limits and timeouts must be positive")
-        self._session = session
-        self._owns_session = session is None
+        self._guard = guard
+        self._session: aiohttp.ClientSession | None = None
         self._url = base_url.rstrip("/") + f"/source/spots/?a={snapshot_limit}"
         self._clock = clock
         self._limit = snapshot_limit
@@ -44,7 +45,7 @@ class DXHeatAdapter:
     async def close(self) -> None:
         if not self._closed:
             self._closed = True
-            if self._owns_session and self._session is not None:
+            if self._session is not None:
                 await self._session.close()
 
     @staticmethod
@@ -95,10 +96,8 @@ class DXHeatAdapter:
         if self._closed:
             raise RuntimeError("DXHeat adapter is closed")
         if self._session is None:
-            self._session = aiohttp.ClientSession()
-        async with self._session.get(
-            self._url, headers={"User-Agent": FIREFOX_USER_AGENT}, timeout=self._timeout
-        ) as response:
+            self._session = self._guard.aiohttp_session()
+        async with self._session.get(self._url, timeout=self._timeout) as response:
             response.raise_for_status()
             try:
                 payload = await response.json()

@@ -429,6 +429,21 @@ async def refresh_lotw_user_data(valkey_client):
         await asyncio.sleep(sleep)
 
 
+def start_json_collectors(spots_queue: asyncio.Queue, disabled_feeds: frozenset[str]) -> list[asyncio.Task]:
+    collectors = [("pota", "pota.app", run_pota_collector), ("wwff", "spots.wwff.co", run_wwff_collector)]
+    if SOTA_ENABLED:
+        collectors.append(("sota", "sota", run_sota_collector))
+    tasks = []
+    for feed, task_name, run in collectors:
+        if feed in disabled_feeds:
+            logger.warning(f"The {feed} feed is disabled by DISABLED_FEEDS")
+            # A disabled source is not an outage. Without the series, the source alerts ignore it.
+            metrics.source_up.remove(feed)
+            continue
+        tasks.append(asyncio.create_task(run(spots_queue), name=task_name))
+    return tasks
+
+
 async def run_collector():
     logger.info("Starting collector...")
 
@@ -465,10 +480,7 @@ async def run_collector():
             asyncio.create_task(telnet_spot_tracker.run(), name="telnet_spot_finalizer"),
         ]
         tasks.extend(run_concurrent_telnet_connections(spots_queue, telnet_spot_tracker))
-        tasks.append(asyncio.create_task(run_pota_collector(spots_queue), name="pota.app"))
-        if SOTA_ENABLED:
-            tasks.append(asyncio.create_task(run_sota_collector(spots_queue), name="sota"))
-        tasks.append(asyncio.create_task(run_wwff_collector(spots_queue), name="spots.wwff.co"))
+        tasks.extend(start_json_collectors(spots_queue, settings.disabled_feeds))
 
         await asyncio.gather(*tasks)
     except asyncio.CancelledError:

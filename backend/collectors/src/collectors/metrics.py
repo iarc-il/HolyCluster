@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from aiohttp import web
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Gauge, Histogram, generate_latest
+from shared.request_guard import OutboundMetrics
 
 JSON_SOURCES = ("pota", "sota", "wwff")
 TELNET_SOURCE_PATTERN = re.compile(r"[A-Z][A-Z0-9_-]{0,31}", re.ASCII)
@@ -28,6 +29,7 @@ class SpotEnvelope:
 class CollectorMetrics:
     def __init__(self):
         self.registry = CollectorRegistry()
+        self.outbound = OutboundMetrics(self.registry)
         prefix = "holycluster_collector_"
 
         def metric(kind, name, help_text, labels=()):
