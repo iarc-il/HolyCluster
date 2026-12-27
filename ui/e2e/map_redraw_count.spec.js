@@ -87,3 +87,37 @@ test.describe("after a failed redraw", () => {
         expect(drawn).toBe(true);
     });
 });
+
+test.describe("after a failed redraw on a high density screen", () => {
+    test.use({
+        deviceScaleFactor: 2,
+        allowed_browser_errors: [[/simulated draw failure/], { scope: "test" }],
+    });
+
+    test("the map keeps its scale", async ({ page }) => {
+        const { x, y } = await open_map(page);
+        await page.mouse.move(x, y);
+        await page.waitForTimeout(300);
+        await page.evaluate(() => {
+            window.__map_scales = [];
+            window.__draw_failed = false;
+            const fill = CanvasRenderingContext2D.prototype.fill;
+            CanvasRenderingContext2D.prototype.fill = function (...args) {
+                // Only the map cache draws are wanted, and it is not in the document.
+                if (this.canvas.isConnected) return fill.apply(this, args);
+                if (!window.__draw_failed) {
+                    window.__draw_failed = true;
+                    throw new Error("simulated draw failure");
+                }
+                window.__map_scales.push(this.getTransform().a);
+                return fill.apply(this, args);
+            };
+        });
+        await page.mouse.wheel(0, -100);
+        await expect.poll(() => page.evaluate(() => window.__draw_failed)).toBe(true);
+        await page.mouse.wheel(0, -100);
+        await expect.poll(() => page.evaluate(() => window.__map_scales.length)).toBeGreaterThan(0);
+        await page.waitForTimeout(500);
+        expect(await page.evaluate(() => [...new Set(window.__map_scales)])).toEqual([2]);
+    });
+});

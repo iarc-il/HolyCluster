@@ -6,11 +6,23 @@ import { profile_map } from "./map_profile.js";
 
 export const DPR = window.devicePixelRatio || 1;
 
-export function with_dpr(ctx, fn) {
+function with_scale(ctx, scale, fn) {
     ctx.save();
-    ctx.scale(DPR, DPR);
-    fn(ctx);
+    ctx.scale(scale, scale);
+    try {
+        fn(ctx);
+    } catch (error) {
+        // The failed draw can leave its own saved states, so one restore is not
+        // enough. Setting the width resets the canvas for the next draw.
+        const { width } = ctx.canvas;
+        ctx.canvas.width = width;
+        throw error;
+    }
     ctx.restore();
+}
+
+export function with_dpr(ctx, fn) {
+    with_scale(ctx, DPR, fn);
 }
 
 export function get_shadow_render_state(dims, projection, spots, is_globe, shadow_canvas) {
@@ -165,31 +177,30 @@ export function do_redraw(
             }
             const cache_ctx = cache_canvas.getContext("2d");
             cache_ctx.clearRect(0, 0, cache_canvas.width, cache_canvas.height);
-            cache_ctx.save();
-            cache_ctx.scale(render_dpr, render_dpr);
-            profile_map(fast ? "draw_map.fast" : "draw_map", () => {
-                draw_map(
-                    cache_ctx,
-                    dims,
-                    projection,
-                    map_controls.night,
-                    map_controls.show_equator,
-                    map_controls.is_globe,
-                    map_controls.show_cq_zones,
-                    map_controls.show_itu_zones,
-                    map_controls.show_us_states,
-                    map_controls.show_can_states,
-                    map_controls.show_maidenhead_grid,
-                    callsign_filters,
-                    overlay_highlights,
-                    colors.map,
-                    colors.map_countries,
-                    colors.country_color_indices,
-                    fast,
-                    night_time ?? new Date(now_ms()),
-                );
+            with_scale(cache_ctx, render_dpr, () => {
+                profile_map(fast ? "draw_map.fast" : "draw_map", () => {
+                    draw_map(
+                        cache_ctx,
+                        dims,
+                        projection,
+                        map_controls.night,
+                        map_controls.show_equator,
+                        map_controls.is_globe,
+                        map_controls.show_cq_zones,
+                        map_controls.show_itu_zones,
+                        map_controls.show_us_states,
+                        map_controls.show_can_states,
+                        map_controls.show_maidenhead_grid,
+                        callsign_filters,
+                        overlay_highlights,
+                        colors.map,
+                        colors.map_countries,
+                        colors.country_color_indices,
+                        fast,
+                        night_time ?? new Date(now_ms()),
+                    );
+                });
             });
-            cache_ctx.restore();
         }
 
         const map_canvas = canvas_refs.map_canvas_ref.current;
