@@ -1214,7 +1214,7 @@ function SpotsTable({ table_sort, set_table_sort, set_cat_to_spot }) {
         const hovered_ref = row_refs.current[hovered_spot.id];
 
         if (
-            hovered_ref !== undefined &&
+            hovered_ref &&
             ["spotter", "dx", "arc", "bar", "dxpedition"].includes(hovered_spot.source) &&
             pinned_spot === null
         ) {
