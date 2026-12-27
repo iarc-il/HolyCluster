@@ -93,7 +93,7 @@ class SafetyTests(unittest.IsolatedAsyncioTestCase):
             await run_adapter(self.matcher, adapter)
         adapter.close.assert_awaited_once()
 
-    async def test_expected_network_failures_report_once_per_outage(self):
+    async def test_expected_network_failures_report_once_per_sustained_outage(self):
         request = httpx.Request("GET", "https://example.test")
         for error in (
             TimeoutError(),
@@ -110,7 +110,7 @@ class SafetyTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(error=type(error).__name__):
                 adapter = FakeAdapter("dxsummit", [])
-                adapter.poll = AsyncMock(side_effect=[error, error, asyncio.CancelledError()])
+                adapter.poll = AsyncMock(side_effect=[error] * 5 + [asyncio.CancelledError()])
                 adapter.close = AsyncMock()
                 with (
                     patch("coverage_comparator.service.capture_exception") as capture,
@@ -120,6 +120,34 @@ class SafetyTests(unittest.IsolatedAsyncioTestCase):
                     await run_adapter(self.matcher, adapter)
                 capture.assert_called_once_with(error, operation="coverage.poll.dxsummit")
                 adapter.close.assert_awaited_once()
+
+    async def run_polls(self, polls):
+        adapter = FakeAdapter("dxsummit", [])
+        adapter.poll = AsyncMock(side_effect=[*polls, asyncio.CancelledError()])
+        with (
+            patch("coverage_comparator.service.capture_exception") as capture,
+            self.assertRaises(asyncio.CancelledError),
+        ):
+            await run_adapter(self.matcher, adapter, sleep=AsyncMock())
+        return capture
+
+    async def test_recovered_network_failures_are_counted_but_not_reported(self):
+        error = TimeoutError()
+        capture = await self.run_polls([error, error, Snapshot([])] * 3)
+        capture.assert_not_called()
+        self.assertEqual(
+            self.registry.get_sample_value("holycluster_coverage_reconnects_total", {"service": "dxsummit"}), 6
+        )
+
+    async def test_each_sustained_outage_is_reported(self):
+        error = TimeoutError()
+        capture = await self.run_polls([*[error] * 4, Snapshot([]), *[error] * 4])
+        self.assertEqual(capture.call_count, 2)
+
+    async def test_outage_starting_with_lost_connections_is_reported(self):
+        lost = Snapshot([], recoverable=False, lost=True)
+        capture = await self.run_polls([lost, lost, lost, TimeoutError(), TimeoutError()])
+        capture.assert_called_once()
 
     async def test_failures_after_poll_remain_reported(self):
         error = TimeoutError()

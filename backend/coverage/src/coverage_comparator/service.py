@@ -13,6 +13,8 @@ from .matcher import Matcher
 
 MIN_RETRY_SECONDS = 10
 MAX_RETRY_SECONDS = 1800
+# Feeds often fail a poll or two and recover. Metrics count those; only a longer outage is reported.
+OUTAGE_REPORT_FAILURES = 4
 
 
 def caused_by_tls_error(error: BaseException) -> bool:
@@ -79,6 +81,7 @@ async def run_adapter(matcher: Matcher, adapter: Adapter, *, max_spots=10000, sl
     validate_source(adapter.service)
     sleep = sleep or asyncio.sleep
     failures = 0
+    outage_reported = False
     try:
         while True:
             polling = False
@@ -97,6 +100,7 @@ async def run_adapter(matcher: Matcher, adapter: Adapter, *, max_spots=10000, sl
                 # A connection that never becomes healthy must keep backing off.
                 if snapshot.recoverable:
                     failures = 0
+                    outage_reported = False
                 await sleep(adapter.poll_interval)
             except asyncio.CancelledError:
                 raise
@@ -110,7 +114,10 @@ async def run_adapter(matcher: Matcher, adapter: Adapter, *, max_spots=10000, sl
                 matcher.metrics.reconnects.labels(adapter.service).inc()
                 logger.warning("Coverage feed {} failed: {}", adapter.service, type(error).__name__)
                 expected_poll_failure = polling and is_expected_poll_error(error)
-                if not expected_poll_failure or failures == 1:
+                if not expected_poll_failure:
+                    capture_exception(error, operation=f"coverage.poll.{adapter.service}")
+                elif failures >= OUTAGE_REPORT_FAILURES and not outage_reported:
+                    outage_reported = True
                     capture_exception(error, operation=f"coverage.poll.{adapter.service}")
                 await sleep(retry_delay(failures, adapter.poll_interval))
     finally:
