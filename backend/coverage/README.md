@@ -33,6 +33,38 @@ The matcher limits the source sample size before the sink receives it.
 `MemorySampleSink`. `run_with_database()` creates the real sink and disposes
 of the engine after shutdown.
 
+## Outbound requests
+
+Each feed gets its HTTP session from `shared.request_guard.RequestGuard`. Do not
+create a session in another way. The guard applies these limits to each feed:
+
+- It sends a user agent with the project name, site and contact address.
+- It permits three times the healthy request rate in each clock hour.
+- HTTP 401 or 403 stops all requests until an operator clears the block.
+- `Retry-After` on HTTP 429 or 503 pauses requests for that time.
+
+The state is in Valkey, so a restart or deployment does not reset it. After you
+agree with the site's operator, clear a block with
+`valkey-cli DEL request-guard:<feed>:blocked`. The feed continues in a minute.
+
+To stop a feed at once, add its name to `DISABLED_FEEDS` in `.env` and run
+`docker compose up -d collector coverage`. DX Data is also disabled in
+`ENABLED_SERVICES`, because its operator asked us to stop.
+
+### Before you add a feed
+
+1. Read the site's terms and `robots.txt`. If they do not clearly permit
+   automated access, ask the operator. Record the answer in the pull request.
+2. Agree on a request rate, or use a documented public API at its stated rate.
+   Set `poll_interval` and `requests_per_hour` from it.
+3. Save a real reply in `coverage/tests/captured`. Do not guess formats. Include
+   unusual values, such as frequencies above 1 GHz.
+4. Skip and count a spot that cannot be parsed. Do not reconnect because of it.
+5. Let errors reach `run_adapter`, or return `Snapshot(lost=True)`. Do not retry
+   in the feed.
+6. Add the adapter to `ADAPTERS`. `test_request_rates.py` then simulates an hour
+   of failures for it.
+
 ## Tests
 
 Run these commands from `backend`:
