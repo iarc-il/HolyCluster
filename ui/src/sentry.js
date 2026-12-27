@@ -438,6 +438,33 @@ function isCrawlerWithoutWebSocket(primary) {
     );
 }
 
+// Every supported browser has StorageEvent. Automated browsers can lack it.
+function isBrowserWithoutStorageEvent(primary) {
+    return (
+        typeof globalThis.StorageEvent === "undefined" &&
+        primary?.type === "ReferenceError" &&
+        primary.value === "StorageEvent is not defined"
+    );
+}
+
+// The .NET bridge of link scanners that open the page in CefSharp rejects with this string.
+function isLinkScannerRejection(primary, capture_path, original) {
+    const message = /^Object Not Found Matching Id:\d+, MethodName:\w+, ParamCount:\d+$/;
+    return (
+        capture_path === "unhandled_rejection" &&
+        typeof original === "string" &&
+        message.test(original) &&
+        primary?.value === original
+    );
+}
+
+function isIndexerModuleLoad(event, category) {
+    return (
+        (category === "module_load" || event.contexts?.module_recovery !== undefined) &&
+        /\bmeta-webindexer\//.test(globalThis.navigator?.userAgent ?? "")
+    );
+}
+
 // Code that a browser extension or an in-app browser adds to the page.
 function isInjectedFrame(frame) {
     return sourceClass(frame.filename) === "extension" || /^iabjs:\/\//.test(frame.filename);
@@ -681,6 +708,9 @@ export function prepareSentryEvent(event, hint = {}) {
     if (isExternalCrawlerNoise(event, primary, frames, capture_path, original_frames, original))
         return null;
     if (isCrawlerWithoutWebSocket(primary)) return null;
+    if (isBrowserWithoutStorageEvent(primary)) return null;
+    if (isLinkScannerRejection(primary, capture_path, original)) return null;
+    if (isIndexerModuleLoad(event, diagnostic.category)) return null;
     if (isInjectedCodeFailure(exception, boundary, evidence)) return null;
     const native_name = original?.name ?? primary?.type;
     if (dom_errors.has(native_name)) diagnostic.native_name = native_name;
