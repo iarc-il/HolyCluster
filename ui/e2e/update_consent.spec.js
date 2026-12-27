@@ -91,7 +91,7 @@ test("translated update controls survive progress, failure, dismissal and reopen
         window.translated_nodes = 0;
         const translate = () => {
             for (const element of document.querySelectorAll(
-                '[role="dialog"] h2, [role="dialog"] button',
+                '[role="dialog"] h2, [role="dialog"] button, [role="dialog"] button span',
             )) {
                 for (const node of [...element.childNodes]) {
                     if (node.nodeType !== Node.TEXT_NODE || !node.textContent.trim()) continue;

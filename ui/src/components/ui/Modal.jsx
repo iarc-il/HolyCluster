@@ -239,7 +239,11 @@ function Modal({
                                                 disabled={apply_disabled || applying}
                                                 on_click={apply}
                                             >
-                                                {applying ? "Applying..." : apply_text}
+                                                {/* Both stay mounted: a page translator can replace
+                                                    the button's content, and React then crashes when
+                                                    it removes a node. */}
+                                                <span hidden={applying}>{apply_text}</span>
+                                                <span hidden={!applying}>Applying...</span>
                                             </Button>
                                         ) : null}
                                     </div>

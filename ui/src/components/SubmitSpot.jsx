@@ -156,6 +156,7 @@ function SubmitSpot({ dev_mode }) {
         }
     }
 
+    const is_sending = submit_status.status === "sending";
     const not_connected = readyState !== ReadyState.OPEN;
 
     let formatted_failure;
@@ -253,11 +254,13 @@ function SubmitSpot({ dev_mode }) {
                     set_submit_status({ status: "pending", reason: "" });
                 }}
                 apply_text={
-                    submit_status.status === "sending" ? (
-                        <Spinner size="20" color="lightblue" />
-                    ) : (
-                        "Submit"
-                    )
+                    // Both stay mounted, for the reason given in Modal.
+                    <>
+                        <span hidden={is_sending}>Submit</span>
+                        <span hidden={!is_sending} translate="no">
+                            <Spinner size="20" color="lightblue" />
+                        </span>
+                    </>
                 }
                 apply_disabled={readyState !== ReadyState.OPEN || submission_active}
                 external_close={external_close}
