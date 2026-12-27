@@ -55,9 +55,5 @@ describe("automated browser failures", () => {
         vi.stubGlobal("navigator", { userAgent: "meta-webindexer/1.1", onLine: false });
         expect(report(message)).toBeNull();
         expect(report("draw is not a function")).not.toBeNull();
-        const recovery = { contexts: { module_recovery: { failure: "dynamic_import" } } };
-        expect(prepareSentryEvent(recovery)).toBeNull();
-        vi.unstubAllGlobals();
-        expect(prepareSentryEvent(recovery)).not.toBeNull();
     });
 });

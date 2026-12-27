@@ -1,8 +1,6 @@
-import { captureException } from "@sentry/react";
-
 import { ReadyState, useWs } from "@/hooks/useWs";
-import { detect_ui_build, probe_module_asset } from "@/module_load_recovery.js";
-import { moduleAsset, reportModuleRecoveryDiagnostic } from "@/sentry.js";
+import { set_page_recovery } from "@/lazy_module.jsx";
+import { detect_ui_build } from "@/module_load_recovery.js";
 import {
     createContext,
     useCallback,
@@ -19,49 +17,8 @@ const NAVIGATION_MARKER = "holycluster_ui_navigation";
 const LAST_AUTO_TARGET = "holycluster_ui_last_auto_target";
 const UiRefreshContext = createContext(null);
 
-function is_module_load_failure(error) {
-    const message = error?.message;
-    if (
-        typeof message === "string" &&
-        /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(
-            message,
-        )
-    )
-        return true;
-    if (error?.name !== "SyntaxError" || message !== "Unexpected end of script") return false;
-    if (typeof error.sourceURL !== "string") return false;
-
-    try {
-        const source = new URL(error.sourceURL);
-        return (
-            source.href === error.sourceURL &&
-            source.origin === window.location.origin &&
-            !source.username &&
-            !source.password &&
-            !source.search &&
-            !source.hash &&
-            /^\/assets\/[A-Za-z0-9_-]{1,128}\.js$/.test(source.pathname)
-        );
-    } catch {
-        return false;
-    }
-}
-
 function reload_page() {
     window.location.reload();
-}
-
-function report_module_recovery(diagnostic, decision, reason, reload_requested = false) {
-    try {
-        reportModuleRecoveryDiagnostic({
-            ...diagnostic,
-            decision,
-            reason,
-            reload_requested,
-            online: navigator.onLine,
-            visibility: document.visibilityState,
-        });
-    } catch {}
 }
 
 export function UiRefreshProvider({ children, navigate = reload_page }) {
@@ -95,11 +52,9 @@ export function UiRefreshProvider({ children, navigate = reload_page }) {
     const blocker_registrations_ref = useRef(new Map());
     const blockers_ref = useRef(blockers);
     const target_entry_ref = useRef(target_entry);
-    const target_diagnostic_ref = useRef(null);
     const evaluation_timer_ref = useRef(null);
     const evaluation_check_ref = useRef(null);
     const evaluate_ref = useRef(null);
-    const stale_recovery_ref = useRef(null);
     const storage_available_ref = useRef(null);
     const last_check_ref = useRef(null);
     const last_check_failed_ref = useRef(false);
@@ -154,22 +109,15 @@ export function UiRefreshProvider({ children, navigate = reload_page }) {
             const timeout = window.setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
             const check = { promise: null };
             check.promise = (async () => {
-                let probe_diagnostic = null;
                 try {
                     const update = await detect_ui_build({
                         entry: running_entry,
                         signal: controller.signal,
-                        on_diagnostic: evidence => {
-                            probe_diagnostic = evidence;
-                            if (typeof on_diagnostic === "function") on_diagnostic(evidence);
-                        },
+                        on_diagnostic,
                     });
                     last_check_failed_ref.current = false;
                     if (!stopped_ref.current && update) {
                         target_entry_ref.current = update.target_entry;
-                        target_diagnostic_ref.current = probe_diagnostic
-                            ? { target_entry: update.target_entry, evidence: probe_diagnostic }
-                            : null;
                         set_target_entry(update.target_entry);
                     }
                     return update;
@@ -278,20 +226,6 @@ export function UiRefreshProvider({ children, navigate = reload_page }) {
                 automatic_failure_ref.current = "storage_unavailable";
                 return false;
             }
-            const recovery = stale_recovery_ref.current;
-            if (recovery?.diagnostic && !recovery.navigation_reported) {
-                const target_diagnostic = target_diagnostic_ref.current;
-                const diagnostic =
-                    target_diagnostic?.target_entry === target
-                        ? { ...recovery.diagnostic, ...target_diagnostic.evidence }
-                        : recovery.target_entry === target
-                          ? recovery.diagnostic
-                          : null;
-                if (diagnostic) {
-                    recovery.navigation_reported = true;
-                    report_module_recovery(diagnostic, "navigate", "new_build", true);
-                }
-            }
             report("auto_reload");
             begin_navigation();
             return true;
@@ -300,84 +234,50 @@ export function UiRefreshProvider({ children, navigate = reload_page }) {
     );
     const automatic_reload = useCallback(() => reload_target(false), [reload_target]);
 
-    const recover_stale_module = useCallback(
-        async (error, exception_event_id) => {
-            const diagnostic = {
-                failure:
-                    error?.name === "SyntaxError" && error?.message === "Unexpected end of script"
-                        ? "webkit_truncated_module"
-                        : "dynamic_import",
-                exception_event_id,
-                page_entry: running_entry,
-                probed_entry: null,
-                probe_outcome: "not_started",
-                probe_status: null,
-                probe_content_type: null,
-                probe_reason: "invalid_page_entry",
-            };
-            const recovery = { error, status: "checking", diagnostic };
-            stale_recovery_ref.current = recovery;
-            set_stale_recovery(recovery);
-            const update = await check_for_update(true, evidence =>
-                Object.assign(diagnostic, evidence),
-            );
+    const recover_with_update = useCallback(
+        async evidence => {
+            const update = await check_for_update(true, probe => Object.assign(evidence, probe));
+            if (navigating_ref.current) return true;
             if (!update) {
-                stale_recovery_ref.current = { ...recovery, status: "manual" };
-                set_stale_recovery(stale_recovery_ref.current);
-                const asset = moduleAsset(error?.message);
-                if (asset?.origin !== "same_origin_asset_path") {
-                    report_module_recovery(diagnostic, "manual", "update_not_confirmed");
-                    return;
-                }
-                // The user can reload before the repeated request ends.
-                let reported = false;
-                const report_once = evidence => {
-                    if (reported) return;
-                    reported = true;
-                    window.removeEventListener("pagehide", page_closed);
-                    report_module_recovery(
-                        { ...diagnostic, ...evidence },
-                        "manual",
-                        "update_not_confirmed",
-                    );
-                };
-                const page_closed = () =>
-                    report_once({ asset: asset.path, asset_outcome: "page_closed" });
-                window.addEventListener("pagehide", page_closed);
-                report_once(await probe_module_asset(asset.path));
-                return;
+                evidence.reason = "update_not_confirmed";
+                return false;
             }
-            recovery.target_entry = update.target_entry;
-            if (!reload_target(true)) {
-                report_module_recovery(
-                    diagnostic,
-                    "manual",
-                    automatic_failure_ref.current ?? "missing_target",
-                );
-                stale_recovery_ref.current = { ...recovery, status: "manual" };
-                set_stale_recovery(stale_recovery_ref.current);
-            }
+            if (reload_target(true)) return true;
+            evidence.reason = automatic_failure_ref.current ?? "missing_target";
+            return false;
         },
-        [check_for_update, reload_target, report, running_entry],
+        [check_for_update, reload_target],
     );
 
-    useLayoutEffect(() => {
-        function recover(event) {
-            if (!is_module_load_failure(event.payload)) return;
-            event.preventDefault();
-            const error = event.payload;
-            let exception_event_id;
-            try {
-                exception_event_id = captureException(error);
-            } catch {}
-            if (!stale_recovery_ref.current) {
-                void recover_stale_module(error, exception_event_id);
+    // A build that was already the target of an automatic reload does not get another one.
+    const recover_with_reload = useCallback(
+        evidence => {
+            if (navigating_ref.current) return true;
+            if (!running_entry || !storage_available()) {
+                evidence.reason = "storage_unavailable";
+                return false;
             }
-        }
+            if (sessionStorage.getItem(LAST_AUTO_TARGET) === running_entry) {
+                evidence.reason = "already_attempted";
+                return false;
+            }
+            sessionStorage.setItem(LAST_AUTO_TARGET, running_entry);
+            begin_navigation();
+            return true;
+        },
+        [begin_navigation, running_entry, storage_available],
+    );
 
-        window.addEventListener("vite:preloadError", recover);
-        return () => window.removeEventListener("vite:preloadError", recover);
-    }, [recover_stale_module]);
+    useLayoutEffect(
+        () =>
+            set_page_recovery({
+                update: recover_with_update,
+                reload: recover_with_reload,
+                failed: () => set_stale_recovery({ status: "manual" }),
+                renewed: () => set_stale_recovery(null),
+            }),
+        [recover_with_reload, recover_with_update],
+    );
 
     const evaluate = useCallback(() => {
         window.clearTimeout(evaluation_timer_ref.current);

@@ -1,3 +1,4 @@
+import { renew_failed_modules } from "@/lazy_module.jsx";
 import { recordBoundaryDiagnostics } from "@/sentry";
 import * as Sentry from "@sentry/react";
 import React from "react";
@@ -32,7 +33,10 @@ function RouteErrorBoundary({ children }) {
         <Sentry.ErrorBoundary
             fallback={ErrorFallback}
             beforeCapture={recordBoundaryDiagnostics}
-            onReset={() => set_retry_key(current_key => current_key + 1)}
+            onReset={() => {
+                renew_failed_modules();
+                set_retry_key(current_key => current_key + 1);
+            }}
         >
             <React.Fragment key={retry_key}>{children}</React.Fragment>
         </Sentry.ErrorBoundary>

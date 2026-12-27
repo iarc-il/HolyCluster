@@ -21,6 +21,7 @@ import useRotator from "@/hooks/useRotator";
 import { SpotDataProvider, useSpotData } from "@/hooks/useSpotData";
 import { useSpotInteraction } from "@/hooks/useSpotInteraction";
 import { useServerClock } from "@/hooks/useWs";
+import { lazy_module } from "@/lazy_module.jsx";
 import {
     calculate_bearing_between_locations,
     get_bearing_origin,
@@ -34,12 +35,12 @@ import { open_db_and_evict as open_db_and_evict_spots } from "@/utils/spot_cache
 import Maidenhead from "maidenhead";
 
 import { useLocalStorage, useMediaQuery } from "@uidotdev/usehooks";
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ToastContainer, toast } from "react-toastify";
 
-const CanvasMap = lazy(() => import("@/components/CanvasMap/index.jsx"));
-const HistoryBar = lazy(() => import("@/components/history/HistoryBar.jsx"));
+const CanvasMap = lazy_module(() => import("@/components/CanvasMap/index.jsx"));
+const HistoryBar = lazy_module(() => import("@/components/history/HistoryBar.jsx"));
 
 const AUTO_RADIUS_PADDING_KM = 1000;
 const AUTO_RADIUS_RECENTER_ENABLED = false;

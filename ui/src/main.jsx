@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from "react";
+import React, { Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
 
@@ -17,11 +17,12 @@ import { UiRefreshProvider } from "@/hooks/useUiRefresh.jsx";
 import { UpdateProvider } from "@/hooks/useUpdate";
 import { WsProvider } from "@/hooks/useWs";
 import "@/index.css";
+import { lazy_module } from "@/lazy_module.jsx";
 import { initializeSentry } from "@/sentry";
 import { install_media_query_compat } from "@/utils/media_query_compat.js";
 
-const Addons = lazy(() => import("@/components/addons/Addons"));
-const OmniRigError = lazy(() => import("@/components/OmniRigError.jsx"));
+const Addons = lazy_module(() => import("@/components/addons/Addons"));
+const OmniRigError = lazy_module(() => import("@/components/OmniRigError.jsx"));
 
 window.__holycluster_remove_module_recovery?.();
 window.__holycluster_remove_module_recovery = undefined;

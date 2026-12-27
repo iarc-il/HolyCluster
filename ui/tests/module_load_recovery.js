@@ -248,7 +248,7 @@ describe("module load recovery", () => {
         expect(event.defaultPrevented).toBe(false);
     });
 
-    it("ignores other module and dynamic import failures", async () => {
+    it("ignores other module failures", async () => {
         const events = entry_script("/assets/lazy.js");
         const reload = vi.fn();
         const check = vi.fn();
@@ -260,12 +260,8 @@ describe("module load recovery", () => {
         });
 
         events.dispatchEvent(new Event("error", { cancelable: true }));
-        const preload = new Event("vite:preloadError", { cancelable: true });
-        preload.payload = new TypeError("Importing a module script failed.");
-        events.dispatchEvent(preload);
         await Promise.resolve();
         expect(check).not.toHaveBeenCalled();
         expect(reload).not.toHaveBeenCalled();
-        expect(preload.defaultPrevented).toBe(false);
     });
 });

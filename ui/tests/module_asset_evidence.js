@@ -1,9 +1,6 @@
 import { probe_module_asset } from "@/module_load_recovery.js";
-import { prepareSentryEvent, reportModuleRecoveryDiagnostic } from "@/sentry";
-import * as Sentry from "@sentry/react";
+import { prepareSentryEvent, recordModuleRecovery } from "@/sentry";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("@sentry/react", async importOriginal => ({ ...(await importOriginal()) }));
 
 function request(path, fields = {}) {
     return {
@@ -99,29 +96,50 @@ describe("module asset evidence", () => {
         expect((await probe).asset_outcome).toBe("timed_out");
     });
 
-    it("sends only bounded asset evidence", () => {
-        const capture = vi.spyOn(Sentry, "captureEvent").mockReturnValue("id");
+    it("sends only bounded recovery evidence with the error", () => {
+        function recovery(diagnostic) {
+            const error = new SyntaxError("Unexpected end of script");
+            recordModuleRecovery(error, diagnostic);
+            const event = prepareSentryEvent(
+                { exception: { values: [{ type: "SyntaxError", value: error.message }] } },
+                { originalException: error },
+            );
+            expect(event.contexts.diagnostic.category).toBe("module_load");
+            expect(event.fingerprint).toEqual(["module_load", "other"]);
+            return event.contexts.module_recovery;
+        }
         const evidence = {
+            failure: "dynamic_import",
+            page_entry: "/assets/current.js",
+            probed_entry: "/assets/next.js",
+            probe_outcome: "html_parsed",
+            probe_status: 200,
+            probe_content_type: "text/html",
+            probe_reason: "new_build",
+            reason: "already_attempted",
             asset: "/assets/About-1.js",
             asset_outcome: "loaded",
             asset_status: 200,
             asset_content_type: "text/javascript",
             asset_bytes: 7,
             asset_duration_ms: 3,
+            retries: 3,
+            recovery_ms: 7500,
+            offline_s_ago: 9,
+            online_s_ago: 2,
         };
-        reportModuleRecoveryDiagnostic(evidence);
-        expect(capture.mock.calls[0][0].contexts.module_recovery).toEqual(evidence);
-        reportModuleRecoveryDiagnostic({
-            asset: "/assets/a.js?secret",
-            asset_outcome: "secret",
-            asset_status: 1,
-            asset_content_type: "a secret",
-            asset_bytes: -1,
-        });
-        expect(capture.mock.calls[1][0].contexts.module_recovery).toEqual({});
-        reportModuleRecoveryDiagnostic({ asset_outcome: "page_closed" });
-        expect(capture.mock.calls[2][0].contexts.module_recovery).toEqual({
-            asset_outcome: "page_closed",
-        });
+        expect(recovery({ ...evidence, private_value: "K1ABC secret" })).toEqual(evidence);
+        expect(
+            recovery({
+                failure: "secret",
+                page_entry: "/assets/a.js?secret",
+                asset: "/assets/a.js?secret",
+                asset_outcome: "secret",
+                asset_status: 1,
+                asset_content_type: "a secret",
+                asset_bytes: -1,
+                retries: "secret",
+            }),
+        ).toEqual({});
     });
 });

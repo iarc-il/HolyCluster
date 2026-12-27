@@ -11,6 +11,7 @@ const default_options = {
 
 // Error-local evidence prevents one operation from being attached to another failure.
 const error_diagnostics = new WeakMap();
+const module_recoveries = new WeakMap();
 const dom_errors = new Set([
     "AbortError",
     "InvalidStateError",
@@ -365,38 +366,19 @@ const module_recovery_values = {
         "entry_mismatch",
         "new_build",
     ]),
-    decision: new Set(["manual", "blocked", "waiting", "navigate"]),
     reason: new Set([
         "update_not_confirmed",
-        "blocked",
-        "active_page",
         "storage_unavailable",
         "already_attempted",
         "missing_target",
-        "new_build",
     ]),
-    visibility: new Set(["hidden", "visible"]),
-    asset_outcome: new Set([
-        "loaded",
-        "http_error",
-        "request_failed",
-        "body_failed",
-        "timed_out",
-        "page_closed",
-    ]),
+    asset_outcome: new Set(["loaded", "http_error", "request_failed", "body_failed", "timed_out"]),
 };
 
-export function reportModuleRecoveryDiagnostic(diagnostic = {}) {
+// Keeps what was tried for a module, to send with the error if it cannot be loaded.
+export function recordModuleRecovery(error, diagnostic) {
     const context = {};
-    for (const field of [
-        "failure",
-        "probe_outcome",
-        "probe_reason",
-        "decision",
-        "reason",
-        "visibility",
-        "asset_outcome",
-    ]) {
+    for (const field of Object.keys(module_recovery_values)) {
         if (module_recovery_values[field].has(diagnostic[field]))
             context[field] = diagnostic[field];
     }
@@ -408,13 +390,17 @@ export function reportModuleRecoveryDiagnostic(diagnostic = {}) {
     if (/^\/assets\/[A-Za-z0-9_-]{1,128}\.(?:js|css)$/.test(diagnostic.asset)) {
         context.asset = diagnostic.asset;
     }
-    for (const field of ["asset_bytes", "asset_duration_ms"]) {
+    for (const field of [
+        "asset_bytes",
+        "asset_duration_ms",
+        "retries",
+        "recovery_ms",
+        "offline_s_ago",
+        "online_s_ago",
+    ]) {
         if (Number.isSafeInteger(diagnostic[field]) && diagnostic[field] >= 0) {
             context[field] = diagnostic[field];
         }
-    }
-    if (/^[a-f0-9]{32}$/.test(diagnostic.exception_event_id)) {
-        context.exception_event_id = diagnostic.exception_event_id;
     }
     for (const field of ["probe_status", "asset_status"]) {
         const status = diagnostic[field];
@@ -425,22 +411,7 @@ export function reportModuleRecoveryDiagnostic(diagnostic = {}) {
             context[field] = diagnostic[field];
         }
     }
-    if (typeof diagnostic.reload_requested === "boolean") {
-        context.reload_requested = diagnostic.reload_requested;
-    }
-    if (typeof diagnostic.online === "boolean") context.online = diagnostic.online;
-
-    try {
-        return Sentry.captureEvent({
-            message: "Module load recovery",
-            level: "warning",
-            fingerprint: ["module_load_recovery", context.reason ?? "unknown"],
-            contexts: { module_recovery: context },
-            tags: { error_category: "module_load" },
-        });
-    } catch {
-        return undefined;
-    }
+    module_recoveries.set(error, context);
 }
 
 export function moduleAsset(message) {
@@ -581,9 +552,9 @@ function isLinkScannerRejection(primary, capture_path, original) {
     );
 }
 
-function isIndexerModuleLoad(event, category) {
+function isIndexerModuleLoad(category) {
     return (
-        (category === "module_load" || event.contexts?.module_recovery !== undefined) &&
+        category === "module_load" &&
         /\bmeta-webindexer\//.test(globalThis.navigator?.userAgent ?? "")
     );
 }
@@ -694,10 +665,6 @@ function isPrimitiveFirefoxGlobalOom(event, original, evidence, boundary) {
 
 export function prepareSentryEvent(event, hint = {}) {
     const prepared_event = { ...event };
-    if (event.contexts?.module_recovery) {
-        prepared_event.breadcrumbs = [];
-        prepared_event.request = undefined;
-    }
     let exception = event.exception;
     const original = hint.originalException;
     const boundary_evidence = event.contexts?.diagnostic ?? {};
@@ -822,6 +789,15 @@ export function prepareSentryEvent(event, hint = {}) {
     ) {
         diagnostic.category = "browser_runtime_bridge_candidate";
     }
+    const module_recovery = module_recoveries.get(original);
+    if (module_recovery) {
+        diagnostic.category = "module_load";
+        contexts.module_recovery = module_recovery;
+    }
+    // The message names a file that changes with each build.
+    if (diagnostic.category === "module_load" && !event.fingerprint) {
+        prepared_event.fingerprint = ["module_load", capture_path];
+    }
     if (isLazySecondary(primary, boundary, original_frames)) {
         diagnostic.category = "react_lazy_secondary";
         if (!event.fingerprint) {
@@ -833,7 +809,7 @@ export function prepareSentryEvent(event, hint = {}) {
     if (isCrawlerWithoutWebSocket(primary)) return null;
     if (isBrowserWithoutStorageEvent(primary)) return null;
     if (isLinkScannerRejection(primary, capture_path, original)) return null;
-    if (isIndexerModuleLoad(event, diagnostic.category)) return null;
+    if (isIndexerModuleLoad(diagnostic.category)) return null;
     if (isInjectedCodeFailure(exception, boundary, evidence)) return null;
     const native_name = original?.name ?? primary?.type;
     if (dom_errors.has(native_name)) diagnostic.native_name = native_name;

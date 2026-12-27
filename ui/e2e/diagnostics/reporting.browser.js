@@ -185,51 +185,33 @@ testWithBrowserErrors(
 );
 
 testWithBrowserErrors(
-    "correlates module recovery decisions through the production provider and SDK",
-    [],
+    "reports a module that cannot be loaded once, with its recovery",
+    [/^console: TypeError: Importing a module script failed\.(?:\n|$)/],
     async ({ page }) => {
-        const [original, companion] = await capture(page, "module_recovery", {
-            select: event =>
-                event.contexts?.diagnostic?.category === "module_load" ||
-                event.contexts?.module_recovery,
-            count: 2,
+        const events = [];
+        page.on("request", request => {
+            if (!request.url().includes("/envelope/")) return;
+            for (const line of request.postData().split("\n")) {
+                const event = JSON.parse(line);
+                if (event.contexts?.diagnostic || event.message) events.push(event);
+            }
         });
-        expect(original.contexts.diagnostic).toMatchObject({
-            category: "module_load",
-            online: true,
-        });
-        expect(original.exception.values).toEqual(
-            expect.arrayContaining([
-                expect.objectContaining({
-                    type: "TypeError",
-                    value: "Importing a module script failed.",
-                }),
-            ]),
-        );
-        expect(companion).toMatchObject({
-            message: "Module load recovery",
-            breadcrumbs: [],
+        await capture(page, "module_recovery", { count: 0 });
+        await expect(page.getByRole("alert")).toBeVisible({ timeout: 12000 });
+        await expect.poll(() => events.length).toBe(1);
+        await page.waitForTimeout(300);
+        expect(events).toHaveLength(1);
+        expect(events[0]).toMatchObject({
+            fingerprint: ["module_load", "react_boundary"],
             contexts: {
+                diagnostic: { category: "module_load", capture_path: "react_boundary" },
                 module_recovery: {
                     failure: "dynamic_import",
-                    exception_event_id: original.event_id,
-                    page_entry: "/assets/current.js",
-                    probed_entry: "/assets/next.js",
-                    probe_outcome: "html_parsed",
-                    probe_status: 200,
-                    probe_content_type: "text/html",
-                    probe_reason: "new_build",
-                    decision: "navigate",
-                    reason: "new_build",
-                    reload_requested: true,
-                    online: true,
-                    visibility: "visible",
+                    reason: "update_not_confirmed",
+                    retries: 3,
                 },
             },
         });
-        expect(companion.request).toBeUndefined();
-        expect(JSON.stringify(companion)).not.toContain("K1ABC");
-        expect(JSON.stringify(companion)).not.toContain("private");
     },
 );
 
