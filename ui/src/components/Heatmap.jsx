@@ -4,7 +4,8 @@ import { useProfiles } from "@/hooks/useProfiles.jsx";
 import { useSettings } from "@/hooks/useSettings";
 import { useSpotData } from "@/hooks/useSpotData";
 import { draw_heatmap } from "@/utils/draw_heatmap.js";
-import { useEffect, useMemo, useRef } from "react";
+import { captureException } from "@sentry/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import simpleheat from "simpleheat";
 
 function Heatmap() {
@@ -20,6 +21,8 @@ function Heatmap() {
     const canvas_ref = useRef(null);
     const heatmap_instance_ref = useRef(null);
     const heatmap_canvas_ref = useRef(null);
+    const draw_failure_reported_ref = useRef(false);
+    const [draw_failed, set_draw_failed] = useState(false);
 
     const visible_bands = bands.filter(band => !settings.disabled_bands[band]);
 
@@ -116,14 +119,26 @@ function Heatmap() {
 
         heatmap_instance_ref.current.data(points);
         heatmap_instance_ref.current.max(20);
-        draw_heatmap(
-            heatmap_instance_ref.current,
-            0,
-            "activity",
-            heatmap_canvas,
-            points.length,
-            scale,
-        );
+        let drawn = true;
+        try {
+            draw_heatmap(
+                heatmap_instance_ref.current,
+                0,
+                "activity",
+                heatmap_canvas,
+                points.length,
+                scale,
+            );
+        } catch (error) {
+            // Firefox can fail to read canvas pixels. The next spot update tries again.
+            if (error?.name !== "NS_ERROR_FAILURE") throw error;
+            drawn = false;
+            if (!draw_failure_reported_ref.current) {
+                draw_failure_reported_ref.current = true;
+                captureException(error);
+            }
+        }
+        set_draw_failed(!drawn);
 
         ctx.clearRect(0, 0, width, height);
 
@@ -147,7 +162,7 @@ function Heatmap() {
             ctx.stroke();
         }
 
-        ctx.drawImage(heatmap_canvas, 0, 0, width, height);
+        if (drawn) ctx.drawImage(heatmap_canvas, 0, 0, width, height);
 
         ctx.font = "bold 24px sans-serif";
         ctx.fillStyle = colors.theme.text;
@@ -215,6 +230,16 @@ function Heatmap() {
                     }}
                 />
             </div>
+
+            {draw_failed && (
+                <div
+                    className="shrink-0 pt-2 text-center text-sm"
+                    role="status"
+                    style={{ color: colors.theme.text }}
+                >
+                    Your browser could not draw the heatmap. Retrying with the next spots.
+                </div>
+            )}
 
             <div
                 className="mt-4 hidden shrink-0 md:block"

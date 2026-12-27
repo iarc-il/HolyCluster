@@ -56,3 +56,34 @@ test("heatmap bounds pixel reads and reuses drawing buffers across updates", asy
     await selector.selectOption("NA");
     expect(await page.evaluate(() => window.heatmap_layer.width)).toBe(200);
 });
+
+test("heatmap reports a failed pixel read in place and recovers", async ({ page }) => {
+    await page.goto("/");
+    await page.locator('[data-tour="top-bar-right-menu"] button').click();
+    await page.locator('[data-tour="side-panel-tab-heatmap"]').click();
+    const selector = page.locator('[data-tour="heatmap-continent-selector"]');
+    await expect(selector).toBeVisible();
+    await page.evaluate(() => {
+        const read = CanvasRenderingContext2D.prototype.getImageData;
+        window.restore_pixel_reads = () => {
+            CanvasRenderingContext2D.prototype.getImageData = read;
+        };
+        // Firefox throws an XPCOM exception, which is not an Error.
+        CanvasRenderingContext2D.prototype.getImageData = () => {
+            const exception = {
+                name: "NS_ERROR_FAILURE",
+                toString: () => "[Exception... NS_ERROR_FAILURE]",
+            };
+            throw exception;
+        };
+    });
+
+    const message = page.getByText("Your browser could not draw the heatmap.");
+    await selector.selectOption("NA");
+    await expect(message).toBeVisible();
+    await expect(page.locator('[data-tour="map-canvas"]')).toBeVisible();
+
+    await page.evaluate(() => window.restore_pixel_reads());
+    await selector.selectOption("AS");
+    await expect(message).toHaveCount(0);
+});
