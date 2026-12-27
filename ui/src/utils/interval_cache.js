@@ -3,6 +3,10 @@ import { toError } from "@/utils/errors.js";
 import { captureException } from "@sentry/react";
 import { openDB } from "idb";
 
+// Raised for a value the browser can no longer read. Chrome uses NotReadableError
+// when the file behind a large value is missing.
+const UNREADABLE_ERRORS = ["UnknownError", "NotReadableError"];
+
 // A store backing one IndexedDB object store of merged time-interval records
 // (spots or propagation). Reads (get_overlapping_intervals) are pure and
 // synchronous, safe to call during render because they run entirely
@@ -120,7 +124,7 @@ export function create_interval_db(db_name, db_version, store_name, validate_rec
                 try {
                     [all] = await Promise.all([tx.store.getAll(), tx.done]);
                 } catch (error) {
-                    if (error?.name !== "UnknownError") throw error;
+                    if (!UNREADABLE_ERRORS.includes(error?.name)) throw error;
                 }
                 if (!all || !all.every(valid_record)) {
                     stage = "read_keys";
@@ -136,7 +140,7 @@ export function create_interval_db(db_name, db_version, store_name, validate_rec
                         try {
                             [record] = await Promise.all([read_tx.store.get(key), read_tx.done]);
                         } catch (error) {
-                            if (error?.name !== "UnknownError") throw error;
+                            if (!UNREADABLE_ERRORS.includes(error?.name)) throw error;
                         }
                         if (valid_record(record) && record.id === key) all.push(record);
                         else invalid_keys.push(key);

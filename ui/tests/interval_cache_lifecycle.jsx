@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
     transaction_error_name: "InvalidStateError",
     transactions: 0,
     unreadable_keys: [],
+    unreadable_error_name: "UnknownError",
     keys_error: null,
     delete_error: null,
 }));
@@ -63,7 +64,7 @@ vi.mock("idb", async importOriginal => {
                                                         state.unreadable_keys.includes(args[0])
                                                       ? new DOMException(
                                                             "Failed to read large IndexedDB value",
-                                                            "UnknownError",
+                                                            state.unreadable_error_name,
                                                         )
                                                       : null;
                                         if (!error) return value.apply(target, args);
@@ -91,6 +92,7 @@ afterEach(() => {
     state.transaction_error_name = "InvalidStateError";
     state.transactions = 0;
     state.unreadable_keys = [];
+    state.unreadable_error_name = "UnknownError";
     state.keys_error = null;
     state.delete_error = null;
     state.capture.mockClear();
@@ -273,9 +275,14 @@ describe("cache lifecycle", () => {
         disk.close();
     });
 
-    it.each([false, true])(
-        "recovers a failed bulk read (unreadable record: %s) without clearing other stores",
-        async unreadable => {
+    it.each([
+        ["UnknownError", false],
+        ["UnknownError", true],
+        ["NotReadableError", false],
+        ["NotReadableError", true],
+    ])(
+        "recovers a bulk read failed by %s (unreadable record: %s) without clearing other stores",
+        async (error_name, unreadable) => {
             const { openDB } = await vi.importActual("idb");
             const name = `unreadable_${sequence++}`;
             const disk = await openDB(name, 1, {
@@ -291,8 +298,9 @@ describe("cache lifecycle", () => {
             await disk.put("other", "untouched", 1);
             state.get_all_error = new DOMException(
                 "Failed to read large IndexedDB value",
-                "UnknownError",
+                error_name,
             );
+            state.unreadable_error_name = error_name;
             state.unreadable_keys = unreadable ? [2] : [];
             const store = create_interval_db(name, 1, "intervals");
             await expect(store.ready()).resolves.toBeUndefined();
