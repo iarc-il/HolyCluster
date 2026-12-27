@@ -2,7 +2,7 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const refresh = vi.hoisted(() => ({ current: null }));
-const notifications = vi.hoisted(() => ({ info: vi.fn(), update: vi.fn() }));
+const notifications = vi.hoisted(() => ({ dismiss: vi.fn(), info: vi.fn(), update: vi.fn() }));
 
 vi.mock("@/hooks/useUiRefresh.jsx", () => ({
     useUiRefresh: () => refresh.current,
@@ -15,6 +15,7 @@ vi.mock("react-toastify", () => ({
 import BuildUpdate from "@/components/BuildUpdate.jsx";
 
 beforeEach(() => {
+    notifications.dismiss.mockReset();
     notifications.info.mockReset();
     notifications.update.mockReset();
     refresh.current = {
@@ -32,10 +33,13 @@ it("does not notify when a new build is detected", () => {
     expect(notifications.info).not.toHaveBeenCalled();
 });
 
-it("does not notify while checking a module load failure", () => {
-    refresh.current.stale_recovery = { status: "checking" };
-    render(<BuildUpdate />);
-    expect(notifications.info).not.toHaveBeenCalled();
+it("removes the reload error when the failed module is tried again", () => {
+    refresh.current.stale_recovery = { status: "manual" };
+    const view = render(<BuildUpdate />);
+    expect(notifications.dismiss).not.toHaveBeenCalled();
+    refresh.current = { ...refresh.current, stale_recovery: null };
+    view.rerender(<BuildUpdate />);
+    expect(notifications.dismiss).toHaveBeenCalledOnce();
 });
 
 it.each([

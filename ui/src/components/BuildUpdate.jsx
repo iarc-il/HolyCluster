@@ -22,7 +22,12 @@ export default function BuildUpdate() {
     useEffect(() => {
         const recovery_failed = stale_recovery?.status === "manual";
         const reload_failed = navigation_outcome?.event === "target_mismatch";
-        if (!recovery_failed && !reload_failed) return;
+        if (!recovery_failed && !reload_failed) {
+            if (notification_shown_ref.current)
+                toast.dismiss({ id: "ui-build-update", containerId: "ui-build-update" });
+            notification_shown_ref.current = false;
+            return;
+        }
         const content = (
             <div>
                 {"Part of the UI could not be loaded. "}
