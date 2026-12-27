@@ -2,13 +2,19 @@ import { act, cleanup, render } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-const detection = vi.hoisted(() => ({ check: vi.fn() }));
+const detection = vi.hoisted(() => ({ check: vi.fn(), probe: vi.fn() }));
 const diagnostics = vi.hoisted(() => ({ capture: vi.fn(), report: vi.fn() }));
 const websocket = vi.hoisted(() => ({ current: null, send: vi.fn() }));
 
 vi.mock("@sentry/react", () => ({ captureException: diagnostics.capture }));
-vi.mock("@/sentry.js", () => ({ reportModuleRecoveryDiagnostic: diagnostics.report }));
-vi.mock("@/module_load_recovery.js", () => ({ detect_ui_build: detection.check }));
+vi.mock("@/sentry.js", async importOriginal => ({
+    moduleAsset: (await importOriginal()).moduleAsset,
+    reportModuleRecoveryDiagnostic: diagnostics.report,
+}));
+vi.mock("@/module_load_recovery.js", () => ({
+    detect_ui_build: detection.check,
+    probe_module_asset: detection.probe,
+}));
 vi.mock("@/hooks/useWs", () => ({
     ReadyState: { OPEN: 1 },
     useWs: () => websocket.current,
@@ -58,6 +64,7 @@ function render_provider(props = {}) {
 beforeEach(() => {
     vi.useFakeTimers();
     detection.check.mockReset();
+    detection.probe.mockReset();
     diagnostics.capture.mockReset().mockReturnValue("0123456789abcdef0123456789abcdef");
     diagnostics.report.mockReset();
     websocket.current = null;
@@ -247,6 +254,49 @@ it.each([
         expect.objectContaining({ decision: "manual", reason, reload_requested: false }),
     );
     expect(navigate).not.toHaveBeenCalled();
+});
+
+it("offers a manual reload before it reports a repeated request for the module", async () => {
+    let finish_probe;
+    detection.check.mockResolvedValue(null);
+    detection.probe.mockReturnValue(new Promise(resolve => (finish_probe = resolve)));
+    render_provider();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const url = `${window.location.origin}/assets/About-1.js`;
+    act(() =>
+        window.dispatchEvent(preload_error(`Failed to fetch dynamically imported module: ${url}`)),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(Consumer.refresh.stale_recovery.status).toBe("manual");
+    expect(detection.probe).toHaveBeenCalledExactlyOnceWith("/assets/About-1.js");
+    expect(diagnostics.report).not.toHaveBeenCalled();
+    await act(async () => finish_probe({ asset_outcome: "loaded" }));
+    expect(diagnostics.report).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ asset_outcome: "loaded", reason: "update_not_confirmed" }),
+    );
+});
+
+it("reports recovery once when the page closes during a repeated request", async () => {
+    let finish_probe;
+    detection.check.mockResolvedValue(null);
+    detection.probe.mockReturnValue(new Promise(resolve => (finish_probe = resolve)));
+    render_provider();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    const url = `${window.location.origin}/assets/About-1.js`;
+    act(() =>
+        window.dispatchEvent(preload_error(`Failed to fetch dynamically imported module: ${url}`)),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    window.dispatchEvent(new Event("pagehide"));
+    expect(diagnostics.report).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+            asset: "/assets/About-1.js",
+            asset_outcome: "page_closed",
+            reason: "update_not_confirmed",
+        }),
+    );
+    await act(async () => finish_probe({ asset_outcome: "loaded" }));
+    expect(diagnostics.report).toHaveBeenCalledOnce();
 });
 
 it("keeps recovery evidence with a fresh check queued behind a periodic check", async () => {

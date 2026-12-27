@@ -376,6 +376,14 @@ const module_recovery_values = {
         "new_build",
     ]),
     visibility: new Set(["hidden", "visible"]),
+    asset_outcome: new Set([
+        "loaded",
+        "http_error",
+        "request_failed",
+        "body_failed",
+        "timed_out",
+        "page_closed",
+    ]),
 };
 
 export function reportModuleRecoveryDiagnostic(diagnostic = {}) {
@@ -387,6 +395,7 @@ export function reportModuleRecoveryDiagnostic(diagnostic = {}) {
         "decision",
         "reason",
         "visibility",
+        "asset_outcome",
     ]) {
         if (module_recovery_values[field].has(diagnostic[field]))
             context[field] = diagnostic[field];
@@ -396,18 +405,25 @@ export function reportModuleRecoveryDiagnostic(diagnostic = {}) {
             context[field] = diagnostic[field];
         }
     }
+    if (/^\/assets\/[A-Za-z0-9_-]{1,128}\.(?:js|css)$/.test(diagnostic.asset)) {
+        context.asset = diagnostic.asset;
+    }
+    for (const field of ["asset_bytes", "asset_duration_ms"]) {
+        if (Number.isSafeInteger(diagnostic[field]) && diagnostic[field] >= 0) {
+            context[field] = diagnostic[field];
+        }
+    }
     if (/^[a-f0-9]{32}$/.test(diagnostic.exception_event_id)) {
         context.exception_event_id = diagnostic.exception_event_id;
     }
-    if (
-        Number.isInteger(diagnostic.probe_status) &&
-        diagnostic.probe_status >= 100 &&
-        diagnostic.probe_status <= 599
-    ) {
-        context.probe_status = diagnostic.probe_status;
+    for (const field of ["probe_status", "asset_status"]) {
+        const status = diagnostic[field];
+        if (Number.isInteger(status) && status >= 100 && status <= 599) context[field] = status;
     }
-    if (/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(diagnostic.probe_content_type)) {
-        context.probe_content_type = diagnostic.probe_content_type;
+    for (const field of ["probe_content_type", "asset_content_type"]) {
+        if (/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(diagnostic[field])) {
+            context[field] = diagnostic[field];
+        }
     }
     if (typeof diagnostic.reload_requested === "boolean") {
         context.reload_requested = diagnostic.reload_requested;
@@ -427,7 +443,7 @@ export function reportModuleRecoveryDiagnostic(diagnostic = {}) {
     }
 }
 
-function moduleAsset(message) {
+export function moduleAsset(message) {
     if (typeof message !== "string") return undefined;
     const raw_url = message.match(/https?:\/\/\S+/)?.[0];
     if (!raw_url) return undefined;
@@ -438,6 +454,39 @@ function moduleAsset(message) {
         }
     } catch {}
     return undefined;
+}
+
+function assetTiming(entry) {
+    return {
+        path: new URL(entry.name).pathname,
+        started_s_ago: Math.round((globalThis.performance.now() - entry.startTime) / 1000),
+        duration_ms: Math.round(entry.duration),
+        ...(entry.responseStatus ? { status: entry.responseStatus } : {}),
+        transfer_size: entry.transferSize,
+        decoded_size: entry.decodedBodySize,
+    };
+}
+
+// Safari does not name the module that failed, so the latest asset requests are kept.
+function moduleRequestEvidence(asset) {
+    try {
+        const entries = globalThis.performance.getEntriesByType("resource").filter(entry => {
+            const url = new URL(entry.name);
+            return (
+                url.origin === globalThis.location.origin &&
+                (asset
+                    ? url.pathname === asset.path
+                    : /^\/assets\/[A-Za-z0-9_-]{1,128}\.(?:js|css)$/.test(url.pathname))
+            );
+        });
+        return {
+            asset_requests: entries.slice(-5).map(assetTiming),
+            service_worker: Boolean(globalThis.navigator?.serviceWorker?.controller),
+            connection: globalThis.navigator?.connection?.effectiveType,
+        };
+    } catch {
+        return {};
+    }
 }
 
 function isLazySecondary(primary, boundary, original_frames) {
@@ -821,6 +870,7 @@ export function prepareSentryEvent(event, hint = {}) {
             diagnostic.asset = asset.path;
             diagnostic.asset_origin = asset.origin;
         }
+        Object.assign(diagnostic, moduleRequestEvidence(asset));
         diagnostic.online =
             typeof globalThis.navigator?.onLine === "boolean"
                 ? globalThis.navigator.onLine

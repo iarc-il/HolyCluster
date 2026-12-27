@@ -115,6 +115,38 @@ export async function detect_ui_build({ entry, signal, on_diagnostic } = {}) {
     return { current_entry: entry, target_entry };
 }
 
+// Requests the module that failed again, without the cache, to show whether the server,
+// the network or only the browser's copy is at fault.
+export async function probe_module_asset(asset, timeout_ms = 5000) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeout_ms);
+    const started = performance.now();
+    const evidence = { asset };
+    try {
+        const response = await fetch(asset, {
+            cache: "no-store",
+            credentials: "same-origin",
+            signal: controller.signal,
+        });
+        evidence.asset_status = response.status;
+        evidence.asset_content_type = response.headers
+            .get("content-type")
+            ?.split(";")[0]
+            .trim()
+            .toLowerCase();
+        evidence.asset_outcome = "body_failed";
+        evidence.asset_bytes = (await response.arrayBuffer()).byteLength;
+        evidence.asset_outcome = response.ok ? "loaded" : "http_error";
+    } catch {
+        if (controller.signal.aborted) evidence.asset_outcome = "timed_out";
+        else evidence.asset_outcome ??= "request_failed";
+    } finally {
+        clearTimeout(timeout);
+    }
+    evidence.asset_duration_ms = Math.round(performance.now() - started);
+    return evidence;
+}
+
 export function install_module_load_recovery({
     events = window,
     entry,

@@ -1,8 +1,8 @@
 import { captureException } from "@sentry/react";
 
 import { ReadyState, useWs } from "@/hooks/useWs";
-import { detect_ui_build } from "@/module_load_recovery.js";
-import { reportModuleRecoveryDiagnostic } from "@/sentry.js";
+import { detect_ui_build, probe_module_asset } from "@/module_load_recovery.js";
+import { moduleAsset, reportModuleRecoveryDiagnostic } from "@/sentry.js";
 import {
     createContext,
     useCallback,
@@ -322,9 +322,29 @@ export function UiRefreshProvider({ children, navigate = reload_page }) {
                 Object.assign(diagnostic, evidence),
             );
             if (!update) {
-                report_module_recovery(diagnostic, "manual", "update_not_confirmed");
                 stale_recovery_ref.current = { ...recovery, status: "manual" };
                 set_stale_recovery(stale_recovery_ref.current);
+                const asset = moduleAsset(error?.message);
+                if (asset?.origin !== "same_origin_asset_path") {
+                    report_module_recovery(diagnostic, "manual", "update_not_confirmed");
+                    return;
+                }
+                // The user can reload before the repeated request ends.
+                let reported = false;
+                const report_once = evidence => {
+                    if (reported) return;
+                    reported = true;
+                    window.removeEventListener("pagehide", page_closed);
+                    report_module_recovery(
+                        { ...diagnostic, ...evidence },
+                        "manual",
+                        "update_not_confirmed",
+                    );
+                };
+                const page_closed = () =>
+                    report_once({ asset: asset.path, asset_outcome: "page_closed" });
+                window.addEventListener("pagehide", page_closed);
+                report_once(await probe_module_asset(asset.path));
                 return;
             }
             recovery.target_entry = update.target_entry;
