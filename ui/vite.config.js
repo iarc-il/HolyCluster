@@ -118,7 +118,13 @@ export default defineConfig(({ mode }) => ({
                     if (id === "\0virtual:flags") return "flag-urls";
 
                     const dependency_path = id.split("node_modules/")[1];
-                    if (id.endsWith("/src/sentry.js") || dependency_path?.startsWith("@sentry/")) {
+                    // The local modules that sentry.js imports stay with it. In app-core they
+                    // would make the chunks import each other, and app-core could then
+                    // report an error before sentry.js is initialized.
+                    if (
+                        /\/src\/(?:sentry|utils\/errors|utils\/user_id)\.js$/.test(id) ||
+                        dependency_path?.startsWith("@sentry/")
+                    ) {
                         return "vendor-sentry";
                     }
                     if (/^d3(?:-|\/)/.test(dependency_path)) {

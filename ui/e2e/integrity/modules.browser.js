@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { expect, test, testWithBrowserErrors } from "../fixtures/browser.js";
 
 const missing_module =
@@ -187,4 +187,14 @@ test("runs release-note JSX in the production module graph", async ({ page }) =>
     await page.locator('[data-tour="about-tab-release-notes"]').click();
     await expect(page.getByText("The winner is")).toBeVisible();
     expect(errors).toEqual([]);
+});
+
+// A cycle lets app-core report an error before the reporting chunk is initialized.
+test("loads the error reporting chunk before the application code", async () => {
+    const assets = new URL("../../dist/integrity/assets/", import.meta.url);
+    const reporting = (await readdir(assets)).filter(name => /^vendor-sentry-.*\.js$/.test(name));
+    expect(reporting).toHaveLength(1);
+    const source = await readFile(new URL(reporting[0], assets), "utf8");
+    expect(source).toContain("vendor-react-");
+    expect(source).not.toContain("app-core-");
 });
