@@ -3,10 +3,35 @@ import { useColors } from "@/hooks/useColors";
 import { useProfiles } from "@/hooks/useProfiles.jsx";
 import { useSettings } from "@/hooks/useSettings";
 import { useSpotData } from "@/hooks/useSpotData";
+import { annotateDiagnosticError } from "@/sentry.js";
 import { draw_heatmap } from "@/utils/draw_heatmap.js";
 import { captureException } from "@sentry/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import simpleheat from "simpleheat";
+
+function create_heatmap(canvas, scale) {
+    const heatmap = simpleheat(canvas);
+    heatmap.radius(35 * scale, 25 * scale);
+    // Setting the gradient reads pixels, so it can fail like a draw.
+    try {
+        heatmap.gradient({
+            0: "white",
+            0.2: "blue",
+            0.4: "cyan",
+            0.6: "lime",
+            0.8: "yellow",
+            1: "red",
+        });
+    } catch (error) {
+        annotateDiagnosticError(error, {
+            operation: "heatmap_setup",
+            heatmap_kind: "activity",
+            render_scale: scale,
+        });
+        throw error;
+    }
+    return heatmap;
+}
 
 function Heatmap() {
     const { colors } = useColors();
@@ -80,30 +105,6 @@ function Heatmap() {
 
         // Only the blurred layer needs pixel reads. Keep labels at full resolution.
         const scale = 0.5;
-        if (!heatmap_instance_ref.current) {
-            const heatmap_canvas = document.createElement("canvas");
-            heatmap_canvas_ref.current = heatmap_canvas;
-            heatmap_instance_ref.current = simpleheat(heatmap_canvas);
-            heatmap_instance_ref.current.radius(35 * scale, 25 * scale);
-            heatmap_instance_ref.current.gradient({
-                0: "white",
-                0.2: "blue",
-                0.4: "cyan",
-                0.6: "lime",
-                0.8: "yellow",
-                1: "red",
-            });
-        }
-
-        const heatmap_canvas = heatmap_canvas_ref.current;
-        const heatmap_width = Math.ceil(width * scale);
-        const heatmap_height = Math.ceil(height * scale);
-        if (heatmap_canvas.width !== heatmap_width || heatmap_canvas.height !== heatmap_height) {
-            heatmap_canvas.width = heatmap_width;
-            heatmap_canvas.height = heatmap_height;
-            heatmap_instance_ref.current.resize();
-        }
-
         const points = [];
         visible_bands.forEach((band, band_index) => {
             continents.forEach((continent, continent_index) => {
@@ -117,18 +118,28 @@ function Heatmap() {
             });
         });
 
-        heatmap_instance_ref.current.data(points);
-        heatmap_instance_ref.current.max(20);
         let drawn = true;
         try {
-            draw_heatmap(
-                heatmap_instance_ref.current,
-                0,
-                "activity",
-                heatmap_canvas,
-                points.length,
-                scale,
-            );
+            if (!heatmap_instance_ref.current) {
+                const heatmap_canvas = document.createElement("canvas");
+                heatmap_instance_ref.current = create_heatmap(heatmap_canvas, scale);
+                heatmap_canvas_ref.current = heatmap_canvas;
+            }
+            const heatmap = heatmap_instance_ref.current;
+            const heatmap_canvas = heatmap_canvas_ref.current;
+            const heatmap_width = Math.ceil(width * scale);
+            const heatmap_height = Math.ceil(height * scale);
+            if (
+                heatmap_canvas.width !== heatmap_width ||
+                heatmap_canvas.height !== heatmap_height
+            ) {
+                heatmap_canvas.width = heatmap_width;
+                heatmap_canvas.height = heatmap_height;
+                heatmap.resize();
+            }
+            heatmap.data(points);
+            heatmap.max(20);
+            draw_heatmap(heatmap, 0, "activity", heatmap_canvas, points.length, scale);
         } catch (error) {
             // Firefox can fail to read canvas pixels. The next spot update tries again.
             if (error?.name !== "NS_ERROR_FAILURE") throw error;
@@ -162,7 +173,7 @@ function Heatmap() {
             ctx.stroke();
         }
 
-        if (drawn) ctx.drawImage(heatmap_canvas, 0, 0, width, height);
+        if (drawn) ctx.drawImage(heatmap_canvas_ref.current, 0, 0, width, height);
 
         ctx.font = "bold 24px sans-serif";
         ctx.fillStyle = colors.theme.text;

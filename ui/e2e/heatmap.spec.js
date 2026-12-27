@@ -87,3 +87,30 @@ test("heatmap reports a failed pixel read in place and recovers", async ({ page 
     await selector.selectOption("AS");
     await expect(message).toHaveCount(0);
 });
+
+test("heatmap reports a failed pixel read during setup and recovers", async ({ page }) => {
+    await page.goto("/");
+    await page.locator('[data-tour="top-bar-right-menu"] button').click();
+    await page.evaluate(() => {
+        const read = CanvasRenderingContext2D.prototype.getImageData;
+        window.restore_pixel_reads = () => {
+            CanvasRenderingContext2D.prototype.getImageData = read;
+        };
+        CanvasRenderingContext2D.prototype.getImageData = () => {
+            const exception = {
+                name: "NS_ERROR_FAILURE",
+                toString: () => "[Exception... NS_ERROR_FAILURE]",
+            };
+            throw exception;
+        };
+    });
+    await page.locator('[data-tour="side-panel-tab-heatmap"]').click();
+
+    const message = page.getByText("Your browser could not draw the heatmap.");
+    await expect(message).toBeVisible();
+    await expect(page.locator('[data-tour="map-canvas"]')).toBeVisible();
+
+    await page.evaluate(() => window.restore_pixel_reads());
+    await page.locator('[data-tour="heatmap-continent-selector"]').selectOption("AS");
+    await expect(message).toHaveCount(0);
+});
