@@ -166,9 +166,12 @@ export function create_interval_db(db_name, db_version, store_name, validate_rec
                         "read_record",
                         "repair",
                     ].includes(stage) &&
-                        ["AbortError", "InvalidStateError", "UnknownError"].includes(
-                            error?.name,
-                        )) ||
+                        [
+                            "AbortError",
+                            "InvalidStateError",
+                            "QuotaExceededError",
+                            "UnknownError",
+                        ].includes(error?.name)) ||
                     (stage === "transaction" && error?.name === "NotFoundError");
                 if (!upgrade_error && database_unavailable) {
                     memory_only = true;

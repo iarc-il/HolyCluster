@@ -202,6 +202,21 @@ describe("cache lifecycle", () => {
         expect(state.capture).not.toHaveBeenCalled();
     });
 
+    it("uses memory when the browser has no storage quota for the database", async () => {
+        state.open_error = new DOMException(
+            "The current transaction exceeded its quota limitations.",
+            "QuotaExceededError",
+        );
+        const store = make_store();
+
+        await expect(store.ready()).resolves.toBeUndefined();
+        await store.commit([], { start: 0, end: 10, data: [1] });
+
+        expect(store.get_overlapping_intervals(0, 10)).toHaveLength(1);
+        expect(state.opens).toBe(1);
+        expect(state.capture).not.toHaveBeenCalled();
+    });
+
     it("reports eager fatal failures even without a ready consumer", async () => {
         const error = new DOMException("newer schema", "VersionError");
         state.open_error = error;
