@@ -29,6 +29,21 @@ OUTAGE_WARNING_INTERVAL_SECONDS = 3600
 reconnect_failure_counts: Counter[tuple[str, int, str]] = Counter()
 
 
+def is_transient_connection_error(error: BaseException) -> bool:
+    if isinstance(error, (TimeoutError, ConnectionError)):
+        return True
+    return isinstance(error, OSError) and error.errno in TRANSIENT_CONNECTION_ERRNOS
+
+
+async def open_cluster_connection(host: str, port: int) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    """Raise the most telling address error, because asyncio's combined error has no errno."""
+    try:
+        return await asyncio.open_connection(host, port, all_errors=True)
+    except ExceptionGroup as group:
+        errors = group.exceptions
+        raise next((e for e in errors if not is_transient_connection_error(e)), errors[0]) from None
+
+
 def record_reconnect_failure(host: str, port: int, error: OSError, level: str) -> int:
     reason = error.__class__.__name__
     key = (host, port, reason)
@@ -143,7 +158,7 @@ async def telnet_and_collect(
                 metrics.reconnects.labels(source).inc()
             initial_attempt = False
             logger.debug(f"Attempting to connect to {host}:{port} ...")
-            reader, writer = await asyncio.wait_for(asyncio.open_connection(host, int(port)), timeout=10)
+            reader, writer = await asyncio.wait_for(open_cluster_connection(host, int(port)), timeout=10)
 
             connected = True
             metrics.connection(source, True)
@@ -220,11 +235,8 @@ async def telnet_and_collect(
                         task_logger.debug(f"Duplicate spot not queued: {spot_data}")
                         logger.debug(f"Duplicate spot not queued: {host}:{port}  {spot_data}")
 
-        except (asyncio.TimeoutError, ConnectionError) as e:
-            log_reconnect_failure(e)
-
         except OSError as e:
-            if e.errno in TRANSIENT_CONNECTION_ERRNOS:
+            if is_transient_connection_error(e):
                 log_reconnect_failure(e)
             else:
                 task_logger.opt(exception=e).warning(f"Unexpected collector failure: {host}:{port}")

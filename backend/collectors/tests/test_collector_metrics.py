@@ -183,7 +183,7 @@ class MetricsTest(IsolatedAsyncioTestCase):
 
             readers[i].read = read
 
-        async def connect(host, port):
+        async def connect(host, port, **kwargs):
             i = int(port) - 1
             return readers[i], writers[i]
 
@@ -502,7 +502,7 @@ class MetricsTest(IsolatedAsyncioTestCase):
         retry_started = asyncio.Event()
         attempts = {1: 0, 2: 0}
 
-        async def connect(host, port):
+        async def connect(host, port, **kwargs):
             attempts[port] += 1
             if attempts[port] <= port:
                 raise ConnectionRefusedError()
