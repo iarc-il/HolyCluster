@@ -18,6 +18,7 @@ import { UpdateProvider } from "@/hooks/useUpdate";
 import { WsProvider } from "@/hooks/useWs";
 import "@/index.css";
 import { initializeSentry } from "@/sentry";
+import { install_media_query_compat } from "@/utils/media_query_compat.js";
 
 const Addons = lazy(() => import("@/components/addons/Addons"));
 const OmniRigError = lazy(() => import("@/components/OmniRigError.jsx"));
@@ -25,6 +26,7 @@ const OmniRigError = lazy(() => import("@/components/OmniRigError.jsx"));
 window.__holycluster_remove_module_recovery?.();
 window.__holycluster_remove_module_recovery = undefined;
 initializeSentry();
+install_media_query_compat();
 
 const container = document.getElementById("root");
 const root = import.meta.hot?.data.root ?? ReactDOM.createRoot(container);
