@@ -393,6 +393,16 @@ function isExternalCrawlerNoise(event, primary, frames, capture_path, original_f
     return true;
 }
 
+// Crawlers that run the page without implementing WebSocket cannot use the app.
+function isCrawlerWithoutWebSocket(primary) {
+    return (
+        typeof globalThis.WebSocket === "undefined" &&
+        /bot\//i.test(globalThis.navigator?.userAgent ?? "") &&
+        primary?.type === "ReferenceError" &&
+        primary.value === "WebSocket is not defined"
+    );
+}
+
 function isRuntimeBridgeCandidate(
     event,
     primary,
@@ -603,6 +613,7 @@ export function prepareSentryEvent(event, hint = {}) {
     }
     if (isExternalCrawlerNoise(event, primary, frames, capture_path, original_frames, original))
         return null;
+    if (isCrawlerWithoutWebSocket(primary)) return null;
     const native_name = original?.name ?? primary?.type;
     if (dom_errors.has(native_name)) diagnostic.native_name = native_name;
     const translation_class = documentTranslationClass();

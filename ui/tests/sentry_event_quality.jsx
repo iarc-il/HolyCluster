@@ -313,6 +313,28 @@ describe("event quality", () => {
         expect(result.contexts.diagnostic.category).toBe("module_load");
         expect(result.exception.values[0].value).toBe(message);
     });
+    it("filters missing WebSocket errors only from crawlers that lack it", () => {
+        const missing = event("WebSocket is not defined", [app]);
+        missing.exception.values[0].type = "ReferenceError";
+        const prepare = () =>
+            prepareSentryEvent(missing, {
+                originalException: new ReferenceError("WebSocket is not defined"),
+            });
+        const crawler = "Mozilla/5.0 (compatible; ExaSearchBot/1.0)";
+        try {
+            vi.stubGlobal("navigator", { userAgent: crawler });
+            expect(prepare()).not.toBeNull();
+
+            vi.stubGlobal("WebSocket", undefined);
+            expect(prepare()).toBeNull();
+
+            vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 Firefox/162.0" });
+            expect(prepare()).not.toBeNull();
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
     it("filters only proven external Bytespider globalData events", () => {
         const input = event(
             "globalData is not defined",
