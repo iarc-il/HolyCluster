@@ -438,6 +438,38 @@ function isCrawlerWithoutWebSocket(primary) {
     );
 }
 
+// Code that a browser extension or an in-app browser adds to the page.
+function isInjectedFrame(frame) {
+    return sourceClass(frame.filename) === "extension" || /^iabjs:\/\//.test(frame.filename);
+}
+
+function isReporterWrapperFrame(frame) {
+    if (sourceClass(frame.filename) !== "same_origin_asset_path") return false;
+    const { pathname } = new URL(frame.filename, globalThis.location?.origin);
+    return /^\/assets\/vendor-sentry-[A-Za-z0-9_-]+\.js$/.test(pathname);
+}
+
+// Injected code that fails on its own. An error with any application frame is kept,
+// because injected code can also break the application.
+function isInjectedCodeFailure(exception, boundary, evidence) {
+    const values = exception?.values ?? [];
+    if (boundary || evidence.operation) return false;
+    if (!values.some(value => value.mechanism?.handled === false)) return false;
+    return values.every(value => {
+        const frames = value.stacktrace?.frames ?? [];
+        return (
+            frames.length > 0 &&
+            isInjectedFrame(frames[frames.length - 1]) &&
+            frames.every(
+                (frame, index) =>
+                    isInjectedFrame(frame) ||
+                    frame.filename === "<anonymous>" ||
+                    (index === 0 && isReporterWrapperFrame(frame)),
+            )
+        );
+    });
+}
+
 function isRuntimeBridgeCandidate(
     event,
     primary,
@@ -649,6 +681,7 @@ export function prepareSentryEvent(event, hint = {}) {
     if (isExternalCrawlerNoise(event, primary, frames, capture_path, original_frames, original))
         return null;
     if (isCrawlerWithoutWebSocket(primary)) return null;
+    if (isInjectedCodeFailure(exception, boundary, evidence)) return null;
     const native_name = original?.name ?? primary?.type;
     if (dom_errors.has(native_name)) diagnostic.native_name = native_name;
     const translation_class = documentTranslationClass();
