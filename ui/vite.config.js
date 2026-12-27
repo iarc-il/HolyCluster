@@ -106,6 +106,14 @@ export default defineConfig(({ mode }) => ({
                   },
     },
     build: {
+        modulePreload: {
+            // WebKit does not request a module again after its preload fails, even after
+            // a reload. Modules that load on demand are therefore not preloaded.
+            resolveDependencies: (_filename, dependencies, { hostType }) =>
+                hostType === "js"
+                    ? dependencies.filter(dependency => dependency.endsWith(".css"))
+                    : dependencies,
+        },
         sourcemap:
             mode === "production" && process.env.SENTRY_UPLOAD_SOURCE_MAPS === "true"
                 ? "hidden"
