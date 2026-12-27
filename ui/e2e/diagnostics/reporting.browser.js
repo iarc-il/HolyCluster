@@ -399,6 +399,30 @@ test("retains native version rejection at the open boundary", async ({ page }) =
     expect(event.contexts.diagnostic).not.toHaveProperty("observed_version");
 });
 
+testWithBrowserErrors(
+    "reports where an undefined value was thrown",
+    [/undefined/],
+    async ({ page }) => {
+        await page.route("**/assets/throw-undefined.js", route =>
+            route.fulfill({ contentType: "text/javascript", body: "\nthrow undefined;" }),
+        );
+        const event = await capture(page, "throw_undefined");
+        expect(event.contexts.diagnostic).toMatchObject({
+            capture_path: "global_error",
+            original_kind: "undefined",
+        });
+        expect(event.contexts.runtime_state).toMatchObject({
+            ready_state: "complete",
+            error_source: {
+                source_class: "same_origin_asset_path",
+                line: 2,
+                trusted: true,
+            },
+        });
+        expect(event.contexts.runtime_state.dom_nodes).toBeGreaterThan(0);
+    },
+);
+
 for (const [scenario, kind, stack] of [
     ["cross_realm", "error", "present"],
     ["primitive", "string", "absent"],

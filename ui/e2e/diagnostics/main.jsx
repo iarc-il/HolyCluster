@@ -190,6 +190,11 @@ window.run_diagnostic = async scenario => {
             "Cannot read properties of undefined (reading 'secret')",
         );
         Promise.reject(error);
+    } else if (scenario === "throw_undefined") {
+        // Sentry wraps timers and listeners, so only a script reaches the global handler.
+        const script = document.createElement("script");
+        script.src = "/assets/throw-undefined.js";
+        document.head.append(script);
     } else if (scenario === "primitive") {
         Promise.reject("private secret rejection");
     } else if (scenario === "stackless") {
