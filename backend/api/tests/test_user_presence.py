@@ -1,12 +1,12 @@
 import asyncio
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 from uuid import UUID
 
 from fastapi.testclient import TestClient
 from sqlalchemy.dialects import postgresql
 
-from api.main import app, async_session
+from api.main import app, async_session, record_user_presence, user_presence_task
 from test_api_metrics import value
 from api.user_presence import UserPresenceObservation, merge_observations, parse_user_presence, upsert_user_presence
 
@@ -154,6 +154,40 @@ class UserPresenceTest(unittest.TestCase):
                 self.assertEqual(value(self.client, connections) - before_connections, 2)
         self.assertEqual(value(self.client, active), before_active)
         self.assertEqual(value(self.client, connections), before_connections)
+
+    def test_failed_writes_report_which_write_failed_and_for_how_long(self):
+        failure = OSError("name resolution failed")
+        upsert = AsyncMock(side_effect=[None, failure, None, failure, None, failure])
+        connection = Mock(scope={"user_presence": "observation"})
+        app.state.active_connections = {connection}
+        writes = 0
+
+        async def sleep(_seconds):
+            nonlocal writes
+            writes += 1
+            # Nobody is connected for the third write, between two failures.
+            app.state.active_connections = set() if writes == 3 else {connection}
+            if writes == 7:
+                raise asyncio.CancelledError
+
+        with (
+            patch("api.main.upsert_user_presence", new=upsert),
+            patch("api.main.capture_exception") as capture,
+            patch("api.main.asyncio.sleep", new=sleep),
+            self.assertRaises(asyncio.CancelledError),
+        ):
+            asyncio.run(user_presence_task(app))
+        evidence = [call.kwargs["evidence"] for call in capture.call_args_list]
+        self.assertEqual([item["consecutive_failures"] for item in evidence], [1, 2, 1])
+        self.assertEqual({item["trigger"] for item in evidence}, {"periodic"})
+        self.assertTrue(all(item["seconds_since_success"] >= 0 for item in evidence))
+
+        with (
+            patch("api.main.upsert_user_presence", new=AsyncMock(side_effect=failure)),
+            patch("api.main.capture_exception") as capture,
+        ):
+            asyncio.run(record_user_presence(object()))
+        self.assertEqual(capture.call_args.kwargs["evidence"]["trigger"], "connect")
 
     def test_invalid_identity_does_not_record_presence(self):
         with patch("api.main.upsert_user_presence", new=AsyncMock()) as upsert:

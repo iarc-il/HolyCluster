@@ -294,7 +294,7 @@ async def record_user_presence(observation):
         await upsert_user_presence(async_session, {observation})
     except (SQLAlchemyError, OSError, TimeoutError) as exc:
         logger.opt(exception=exc).warning("Failed to record anonymous user presence")
-        capture_exception(exc, operation="api.user_presence")
+        capture_exception(exc, operation="api.user_presence", evidence={"trigger": "connect", "observations": 1})
 
 
 def schedule_user_presence_write(websocket: fastapi.WebSocket, observation):
@@ -314,6 +314,8 @@ async def cancel_user_presence_write_tasks():
 
 
 async def user_presence_task(app: fastapi.FastAPI):
+    consecutive_failures = 0
+    last_success = None
     while True:
         await asyncio.sleep(300)
         connections = app.state.active_connections | app.state.active_ws_spot_connections
@@ -321,9 +323,23 @@ async def user_presence_task(app: fastapi.FastAPI):
         observations.discard(None)
         try:
             await upsert_user_presence(async_session, observations)
+            # Without observations nothing reaches the database.
+            if observations:
+                consecutive_failures = 0
+                last_success = time.monotonic()
         except (SQLAlchemyError, OSError, TimeoutError) as exc:
+            consecutive_failures += 1
             logger.opt(exception=exc).warning("Failed to refresh anonymous user presence")
-            capture_exception(exc, operation="api.user_presence")
+            capture_exception(
+                exc,
+                operation="api.user_presence",
+                evidence={
+                    "trigger": "periodic",
+                    "observations": len(observations),
+                    "consecutive_failures": consecutive_failures,
+                    "seconds_since_success": None if last_success is None else round(time.monotonic() - last_success),
+                },
+            )
 
 
 @asynccontextmanager

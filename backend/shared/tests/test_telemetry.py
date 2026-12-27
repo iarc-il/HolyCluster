@@ -64,3 +64,20 @@ def test_capture_exception_rate_limits_transient_operations(monkeypatch):
     capture_exception(RuntimeError("failed"), operation="collector.poll.sota")
 
     assert len(reported) == 2
+
+
+def test_capture_exception_attaches_evidence_to_that_report_only(monkeypatch):
+    contexts = []
+
+    def report(_error):
+        contexts.append(dict(telemetry.sentry_sdk.get_current_scope()._contexts))
+
+    monkeypatch.setattr(telemetry, "enabled", True)
+    monkeypatch.setattr(telemetry, "reported_errors", {})
+    monkeypatch.setattr("shared.telemetry.sentry_sdk.capture_exception", report)
+
+    capture_exception(RuntimeError("failed"), operation="first", evidence={"attempt": 2})
+    capture_exception(RuntimeError("failed"), operation="second")
+
+    assert contexts[0]["diagnostic"] == {"attempt": 2}
+    assert "diagnostic" not in contexts[1]

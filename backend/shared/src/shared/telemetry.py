@@ -27,7 +27,11 @@ def initialize_sentry(settings: SentrySettings, service: str):
     return client
 
 
-def capture_exception(error: BaseException, operation: str | None = None) -> None:
+def capture_exception(
+    error: BaseException,
+    operation: str | None = None,
+    evidence: dict[str, str | int | None] | None = None,
+) -> None:
     if enabled:
         if operation is None:
             sentry_sdk.capture_exception(error)
@@ -43,5 +47,7 @@ def capture_exception(error: BaseException, operation: str | None = None) -> Non
 
         with sentry_sdk.new_scope() as scope:
             scope.set_tag("operation", operation)
+            if evidence is not None:
+                scope.set_context("diagnostic", evidence)
             scope.fingerprint = [operation, error_type]
             sentry_sdk.capture_exception(error)
