@@ -48,8 +48,9 @@ export function useMapGestures({
             if (!is_drawing) {
                 is_drawing = true;
                 requestAnimationFrame(() => {
-                    do_redraw(dims, projection_ref, render_state_ref, canvas_refs);
+                    // Cleared first, so a failed redraw does not block the next ones.
                     is_drawing = false;
+                    do_redraw(dims, projection_ref, render_state_ref, canvas_refs);
                 });
             }
 
@@ -193,24 +194,23 @@ export function useMapGestures({
             if (!is_drawing) {
                 is_drawing = true;
                 requestAnimationFrame(() => {
+                    // Cleared first, so a failed redraw does not block the next ones.
+                    is_drawing = false;
                     const cur_proj = projection_ref.current;
                     if (cur_proj && current_rot) {
                         cur_proj.rotate(current_rot);
                     }
                     if (!gesture_active_ref.current) {
-                        is_drawing = false;
                         return;
                     }
                     const now = performance.now();
                     if (now - last_gesture_draw_ref.current < GESTURE_FRAME_MS) {
-                        is_drawing = false;
                         return;
                     }
                     last_gesture_draw_ref.current = now;
                     do_redraw(dims, projection_ref, render_state_ref, canvas_refs, {
                         fast: true,
                     });
-                    is_drawing = false;
                 });
             }
         }
@@ -236,24 +236,23 @@ export function useMapGestures({
             if (!is_drawing) {
                 is_drawing = true;
                 requestAnimationFrame(() => {
+                    // Cleared first, so a failed redraw does not block the next ones.
+                    is_drawing = false;
                     const cur_proj = projection_ref.current;
                     if (cur_proj && current_rot) {
                         cur_proj.rotate(current_rot);
                     }
                     if (!gesture_active_ref.current) {
-                        is_drawing = false;
                         return;
                     }
                     const now = performance.now();
                     if (now - last_gesture_draw_ref.current < GESTURE_FRAME_MS) {
-                        is_drawing = false;
                         return;
                     }
                     last_gesture_draw_ref.current = now;
                     do_redraw(dims, projection_ref, render_state_ref, canvas_refs, {
                         fast: true,
                     });
-                    is_drawing = false;
                 });
             }
         }
@@ -459,20 +458,19 @@ export function useMapGestures({
                         if (!is_drawing) {
                             is_drawing = true;
                             requestAnimationFrame(() => {
+                                // Cleared first, so a failed redraw does not block the next ones.
+                                is_drawing = false;
                                 if (!gesture_active_ref.current) {
-                                    is_drawing = false;
                                     return;
                                 }
                                 const now = performance.now();
                                 if (now - last_gesture_draw_ref.current < GESTURE_FRAME_MS) {
-                                    is_drawing = false;
                                     return;
                                 }
                                 last_gesture_draw_ref.current = now;
                                 do_redraw(dims, projection_ref, render_state_ref, canvas_refs, {
                                     fast: true,
                                 });
-                                is_drawing = false;
                             });
                         }
                     }

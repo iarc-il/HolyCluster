@@ -42,3 +42,48 @@ test("releasing a map drag draws the full map once", async ({ page }) => {
     const { full } = await count_redraws(page);
     expect(full).toBe(1);
 });
+
+test.describe("after a failed redraw", () => {
+    test.use({ allowed_browser_errors: [[/simulated redraw failure/], { scope: "test" }] });
+
+    test("the next wheel zoom draws the map again", async ({ page }) => {
+        const { x, y } = await open_map(page);
+        await page.mouse.move(x, y);
+        await page.waitForTimeout(300);
+        await page.evaluate(() => {
+            const clear = CanvasRenderingContext2D.prototype.clearRect;
+            CanvasRenderingContext2D.prototype.clearRect = () => {
+                CanvasRenderingContext2D.prototype.clearRect = clear;
+                window.__redraw_failed = true;
+                throw new Error("simulated redraw failure");
+            };
+        });
+        await page.mouse.wheel(0, -100);
+        await expect.poll(() => page.evaluate(() => window.__redraw_failed)).toBe(true);
+        await page.waitForTimeout(1000);
+
+        // Read before the settled zoom redraws the map through React.
+        const drawn = await page.evaluate(
+            ([client_x, client_y]) =>
+                new Promise(resolve => {
+                    window.__mapProfile.reset();
+                    document.elementFromPoint(client_x, client_y).dispatchEvent(
+                        new WheelEvent("wheel", {
+                            deltaY: -100,
+                            bubbles: true,
+                            cancelable: true,
+                        }),
+                    );
+                    requestAnimationFrame(() =>
+                        resolve(
+                            window.__mapProfile
+                                .snapshot()
+                                .some(row => row.metric === "do_redraw.full" && row.count > 0),
+                        ),
+                    );
+                }),
+            [x, y],
+        );
+        expect(drawn).toBe(true);
+    });
+});
