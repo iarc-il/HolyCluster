@@ -189,6 +189,80 @@ function edgeTranslationMarkers() {
     }
 }
 
+const PAGE_SAMPLE_INTERVAL_MS = 60 * 1000;
+let first_page_sample = null;
+let last_page_sample = null;
+let page_sample_timer = null;
+let last_error_source = null;
+let printing = false;
+
+function pageSample() {
+    const canvases = [...document.getElementsByTagName("canvas")];
+    const pixels = canvases.reduce((total, canvas) => total + canvas.width * canvas.height, 0);
+    const heap = globalThis.performance.memory?.usedJSHeapSize;
+    return {
+        page_age_s: Math.round(globalThis.performance.now() / 1000),
+        dom_nodes: document.getElementsByTagName("*").length,
+        canvas_count: canvases.length,
+        canvas_megapixels: Math.round(pixels / 1e4) / 100,
+        ...(Number.isFinite(heap) ? { js_heap_mb: Math.round(heap / 2 ** 20) } : {}),
+    };
+}
+
+// A crash can remove the page before it is reported, and a leak shows only over time,
+// so the first and the latest samples are kept.
+function watchPage() {
+    if (page_sample_timer !== null) return;
+    page_sample_timer = setInterval(() => {
+        try {
+            last_page_sample = pageSample();
+            first_page_sample ??= last_page_sample;
+        } catch {}
+    }, PAGE_SAMPLE_INTERVAL_MS);
+    // The browser reports where a thrown value came from even when the value is not an Error.
+    globalThis.addEventListener?.(
+        "error",
+        event => {
+            if (typeof event.message !== "string") return;
+            last_error_source = {
+                source_class: event.filename ? sourceClass(event.filename) : "absent",
+                line: event.lineno,
+                column: event.colno,
+                error_kind: originalKind(event.error),
+                trusted: event.isTrusted,
+            };
+        },
+        true,
+    );
+    // Printing can run a nested event loop.
+    globalThis.addEventListener?.("beforeprint", () => {
+        printing = true;
+    });
+    globalThis.addEventListener?.("afterprint", () => {
+        printing = false;
+    });
+}
+
+function runtimeEvidence(capture_path) {
+    try {
+        const error_source = capture_path === "global_error" ? last_error_source : null;
+        if (error_source) last_error_source = null;
+        return {
+            ...pageSample(),
+            visibility: document.visibilityState,
+            focused: document.hasFocus(),
+            ready_state: document.readyState,
+            printing,
+            automated: globalThis.navigator?.webdriver === true,
+            ...(error_source ? { error_source } : {}),
+            ...(first_page_sample ? { first_sample: first_page_sample } : {}),
+            ...(last_page_sample ? { last_sample: last_page_sample } : {}),
+        };
+    } catch {
+        return undefined;
+    }
+}
+
 function sourceClass(filename) {
     if (typeof filename !== "string") return "unknown";
     if (/^(chrome|moz|safari-web)-extension:/.test(filename)) return "extension";
@@ -752,7 +826,11 @@ export function prepareSentryEvent(event, hint = {}) {
                 ? globalThis.navigator.onLine
                 : undefined;
     }
-    if (exception?.values?.length || original) contexts.diagnostic = diagnostic;
+    if (exception?.values?.length || original) {
+        contexts.diagnostic = diagnostic;
+        const runtime = runtimeEvidence(capture_path);
+        if (runtime) contexts.runtime_state = runtime;
+    }
     if (Object.keys(contexts).length) prepared_event.contexts = contexts;
     prepared_event.exception = exception;
 
@@ -766,6 +844,8 @@ export function initializeSentry(options = {}) {
         return false;
     }
 
+    // Registered first, so that the source is known when Sentry reports the same error.
+    watchPage();
     Sentry.init({
         dsn: settings.dsn,
         environment: settings.environment,
