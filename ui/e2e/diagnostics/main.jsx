@@ -40,6 +40,7 @@ function DomMutationFailingComponent() {
     React.useEffect(() => {
         document.documentElement.classList.add("translated-ltr");
         const parent = document.querySelector("[data-diagnostic-dom-mutation]");
+        parent.setAttribute("_msttexthash", "1");
         const text = parent.firstChild;
         const outer = document.createElement("font");
         const inner = document.createElement("font");

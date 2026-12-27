@@ -154,6 +154,41 @@ function documentTranslationClass() {
     }
 }
 
+// Edge's translator marks the elements it rewrites instead of the document.
+const edge_translation_attributes = ["_msttexthash", "_msthash", "_mstmutation"];
+let edge_translation_seen = false;
+let edge_translation_observer = null;
+
+// An error boundary reports after React removed the page, so the markers are
+// recorded when they appear.
+function watchEdgeTranslation() {
+    try {
+        edge_translation_observer = new MutationObserver(() => {
+            edge_translation_seen = true;
+            edge_translation_observer.disconnect();
+        });
+        edge_translation_observer.observe(document.documentElement, {
+            attributeFilter: edge_translation_attributes,
+            subtree: true,
+        });
+    } catch {}
+}
+
+function edgeTranslationMarkers() {
+    // The crash can come before the observer is notified.
+    if (edge_translation_observer?.takeRecords().length > 0) edge_translation_seen = true;
+    if (edge_translation_seen) return true;
+    try {
+        return Boolean(
+            globalThis.document?.querySelector(
+                edge_translation_attributes.map(name => `[${name}]`).join(),
+            ),
+        );
+    } catch {
+        return null;
+    }
+}
+
 function sourceClass(filename) {
     if (typeof filename !== "string") return "unknown";
     if (/^(chrome|moz|safari-web)-extension:/.test(filename)) return "extension";
@@ -625,6 +660,7 @@ export function prepareSentryEvent(event, hint = {}) {
     ) {
         diagnostic.category = "dom_tree_mutation";
         diagnostic.document_translation_class = translation_class;
+        diagnostic.edge_translation_markers = edgeTranslationMarkers();
     }
     if (
         !prepared_event.fingerprint &&
@@ -678,6 +714,7 @@ export function initializeSentry(options = {}) {
         replaysSessionSampleRate: 0,
         beforeSend: prepareSentryEvent,
     });
+    watchEdgeTranslation();
 
     const user_id = get_user_id();
     if (user_id) Sentry.setUser({ id: user_id });

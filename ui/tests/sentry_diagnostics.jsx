@@ -227,6 +227,29 @@ describe("error-local diagnostics", () => {
         expect(unrelated.contexts.diagnostic).not.toHaveProperty("document_translation_class");
     });
 
+    it("records Edge translation markers for DOM tree mutation failures", () => {
+        const removal = () =>
+            report(
+                new DOMException(
+                    "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.",
+                    "NotFoundError",
+                ),
+            ).contexts.diagnostic;
+        expect(removal().edge_translation_markers).toBe(false);
+
+        const marker = document.createElement("font");
+        marker.setAttribute("_mstmutation", "1");
+        marker.textContent = "secret";
+        document.body.append(marker);
+        try {
+            const diagnostic = removal();
+            expect(diagnostic.edge_translation_markers).toBe(true);
+            expect(JSON.stringify(diagnostic)).not.toContain("secret");
+        } finally {
+            marker.remove();
+        }
+    });
+
     it("extracts only a bounded React invariant code, never its URL or arguments", () => {
         const event = report(
             new Error(

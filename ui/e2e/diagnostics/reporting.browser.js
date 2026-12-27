@@ -173,6 +173,8 @@ testWithBrowserErrors(
             category: "dom_tree_mutation",
             native_name: "NotFoundError",
             document_translation_class: "ltr",
+            // The marked element is already unmounted when the boundary reports.
+            edge_translation_markers: true,
         });
         expect(["ltr", "rtl", "both", "absent", "unavailable"]).toContain(
             event.contexts.diagnostic.document_translation_class,
